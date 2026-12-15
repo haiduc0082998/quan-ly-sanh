@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Admin chính gốc. Đổi email ở đây nếu cần, rồi Publish lại.
+    function isRoot() {
+      return signedIn() && email() == 'haiduct552@gmail.com';
+    }
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function myPath() {
+      return /databases/$(database)/documents/users/$(email());
+    }
+    function isMain() {
+      return isRoot() || (signedIn() && exists(myPath()) && get(myPath()).data.role == 'main');
+    }
+    // Admin phụ chỉ vào được sảnh có trong danh sách halls của mình.
+    function canHall(hallId) {
+      return isMain() || (signedIn() && exists(myPath()) && hallId in get(myPath()).data.halls);
+    }
+
+    // Mã tài liệu users là email viết thường, nên admin chính thêm được Gmail trước khi người đó đăng nhập.
+    match /users/{userEmail} {
+      allow get: if isMain() || (signedIn() && userEmail == email());
+      allow list: if isMain();
+      // Đăng nhập lần đầu: tự tạo hồ sơ, chưa có quyền gì.
+      allow create: if isMain() || (signedIn() && userEmail == email()
+        && request.resource.data.role == 'sub'
+        && request.resource.data.halls == []
+        && request.resource.data.keys().hasOnly(['email', 'name', 'photo', 'role', 'halls', 'lastLogin']));
+      // Tự cập nhật tên, ảnh; không tự đổi được vai trò và sảnh.
+      allow update: if isMain() || (signedIn() && userEmail == email()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'lastLogin']));
+      allow delete: if isMain();
+    }
+
+    match /halls/{hallId} {
+      allow get: if canHall(hallId);
+      allow list: if isMain();
+      allow create, update, delete: if isMain();
+
+      match /events/{eventId} {
+        allow read, write: if canHall(hallId);
+      }
+    }
+  }
+}

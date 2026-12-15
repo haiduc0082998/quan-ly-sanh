@@ -1,0 +1,169 @@
+// Đếm khách. Mỗi ô được lưu riêng nên nhiều máy đếm cùng lúc không ghi đè nhau.
+// guest = { n: [số bàn từng dãy], left: số dãy bên trái, k: {dãy: bếp}, t: {"dãy_bàn": {m, c, dp}} }
+let guest = null;
+
+const guestCell = (i, j) => guest.t[i + '_' + j] || { m: null, c: null, dp: false };
+const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
+
+function tab(g) {
+  $('staffTab').hidden = g;
+  $('guestTab').hidden = !g;
+  $('tabStaff').setAttribute('aria-pressed', String(!g));
+  $('tabGuest').setAttribute('aria-pressed', String(g));
+  if (g && !guest) guestInit();
+}
+
+function guestBlank() {
+  let sides = parseLayout($('layout').value);
+  return { n: sides.flat(), left: sides[0].length, k: {}, t: {} };
+}
+
+function guestSame(a, b) {
+  return !!a && !!b && a.left === b.left && a.n.join() === b.n.join();
+}
+
+function guestInit() {
+  try {
+    let fresh = guestBlank();
+    if (guestSame(guest, fresh)) return guestRender();
+    let counted = guest && Object.values(guest.t).some((t) => t.m != null || t.c != null || t.dp);
+    if (counted && !confirm('Layout đã đổi. Số khách đã đếm sẽ bị xóa trên mọi thiết bị để dùng sơ đồ mới. Tiếp tục?')) return;
+    let replace = !!guest;
+    guest = fresh;
+    guestRender();
+    window.onGuestInit?.(fresh, replace);
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+// Nhận số liệu từ máy khác. busy(path) = ô đang gõ dở trên máy này, không đè lên.
+function guestApply(g, busy) {
+  let old = guest;
+  guest = g;
+  if (!g) {
+    $('guestGrid').innerHTML = $('guestKitchen').innerHTML = $('guestTotals').innerHTML = '';
+    return;
+  }
+  if (!guestSame(old, g) || !$('gc0_0')) return guestRender();
+  g.n.forEach((n, i) => {
+    let path = 'guest.k.' + i;
+    if (busy(path)) g.k[i] = old.k[i];
+    else if ($('gk' + i).value !== guestKitchenOf(i)) $('gk' + i).value = guestKitchenOf(i);
+    for (let j = 0; j < n; j++) {
+      let id = i + '_' + j,
+        t = { ...guestCell(i, j) };
+      for (let a of ['m', 'c', 'dp']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
+      g.t[id] = t;
+      for (let a of ['m', 'c']) {
+        let el = $('gi' + a + id),
+          v = t[a] == null ? '' : String(t[a]);
+        if (el.value !== v) el.value = v;
+      }
+      $('gd' + id).checked = !!t.dp;
+    }
+  });
+  guestUpdate();
+}
+
+function guestRender() {
+  let g = guest;
+  if (!g) return;
+  $('guestKitchen').innerHTML = g.n
+    .map((n, i) => `<label>Bếp dãy ${i + 1}<input id="gk${i}" value="${esc(guestKitchenOf(i))}" onchange="guestKitchenEdit(${i},this)"></label>`)
+    .join('');
+  let rows = Math.max(...g.n),
+    col = (i) => i + 1 + (i >= g.left ? 1 : 0);
+  let h = `<div class="stage">SÂN KHẤU</div><div class="ggrid" style="grid-template-columns:repeat(${g.left},minmax(90px,1fr)) 30px repeat(${g.n.length - g.left},minmax(90px,1fr))"><div class="gwalk" style="grid-column:${g.left + 1};grid-row:1 / ${rows + 2}">CATWALK</div>`;
+  g.n.forEach((n, i) => {
+    h += `<div class="ghead" style="grid-column:${col(i)};grid-row:1">DÃY ${i + 1}</div>`;
+    for (let j = 0; j < n; j++) {
+      let t = guestCell(i, j),
+        id = i + '_' + j,
+        box = (a, label) =>
+          `<label>${label}<input id="gi${a}${id}" type="number" inputmode="numeric" min="0" step="1" value="${t[a] ?? ''}" oninput="guestEdit(${i},${j},'${a}',this)"></label>`;
+      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
+    }
+  });
+  $('guestGrid').innerHTML = h + '</div>';
+  guestUpdate();
+}
+
+function guestSet(i, j, a, v) {
+  guest.t[i + '_' + j] = { ...guestCell(i, j), [a]: v };
+  guestUpdate();
+  window.onField?.(`guest.t.${i}_${j}.${a}`, v);
+}
+
+function guestEdit(i, j, a, el) {
+  let v = el.value === '' ? null : Math.max(0, Math.floor(Number(el.value) || 0));
+  if (v !== null && Number(el.value) !== v) el.value = v;
+  guestSet(i, j, a, v);
+}
+
+function guestKitchenEdit(i, el) {
+  let v = el.value.trim() || 'Chưa chọn';
+  el.value = guest.k[i] = v;
+  guestUpdate();
+  window.onField?.('guest.k.' + i, v);
+}
+
+function guestUpdate() {
+  if (!guest) return;
+  $('guestTitle').textContent = ['event', 'venue', 'date', 'time'].map((k) => $(k).value).filter(Boolean).join(' · ');
+  let stale = true;
+  try {
+    stale = !guestSame(guest, guestBlank());
+  } catch (e) {}
+  $('guestStale').hidden = !stale;
+  let totals = { m: 0, c: 0, done: 0, open: 0, dp: 0 },
+    kitchens = new Map(),
+    pax = num('pax');
+  guest.n.forEach((n, i) => {
+    let name = guestKitchenOf(i);
+    if (!kitchens.has(name)) kitchens.set(name, { m: 0, c: 0 });
+    let k = kitchens.get(name);
+    for (let j = 0; j < n; j++) {
+      let t = guestCell(i, j),
+        sum = (t.m || 0) + (t.c || 0),
+        done = t.m != null && t.c != null,
+        some = t.m != null || t.c != null,
+        el = $('gc' + i + '_' + j);
+      el.dataset.state = t.dp ? 'reserve' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
+      el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = !!t.dp));
+      $('gt' + i + '_' + j).textContent = t.dp ? 'Chưa mở' : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
+      if (t.dp) {
+        totals.dp++;
+        continue;
+      }
+      totals.open++;
+      if (done) totals.done++;
+      for (let a of ['m', 'c']) {
+        totals[a] += t[a] || 0;
+        k[a] += t[a] || 0;
+      }
+    }
+  });
+  $('guestTotals').innerHTML =
+    `<b>MẶN ${totals.m} · CHAY ${totals.c} · TỔNG ${totals.m + totals.c}</b><br>Đã đếm đủ: ${totals.done}/${totals.open} bàn · DP chưa mở: ${totals.dp}<br>` +
+    [...kitchens].map(([k, v]) => `BẾP ${esc(k)}: ${v.m} mặn · ${v.c} chay · Tổng ${v.m + v.c}`).join('<br>');
+}
+
+function guestCSV() {
+  if (!guest) return;
+  let rows = [['Sự kiện', 'Sảnh', 'Ngày', 'Giờ', 'Dãy', 'Bàn', 'Bếp', 'Mặn', 'Chay', 'Tổng', 'Trạng thái']],
+    info = ['event', 'venue', 'date', 'time'].map((k) => $(k).value);
+  guest.n.forEach((n, i) => {
+    for (let j = 0; j < n; j++) {
+      let t = guestCell(i, j),
+        done = t.m != null && t.c != null;
+      rows.push([...info, i + 1, j + 1, guestKitchenOf(i), t.dp ? '' : t.m, t.dp ? '' : t.c, t.dp || !done ? '' : t.m + t.c, t.dp ? 'DP' : done ? 'Đã đếm' : 'Chưa đủ dữ liệu']);
+    }
+  });
+  let q = (v) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'WP_Guest_Count.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}

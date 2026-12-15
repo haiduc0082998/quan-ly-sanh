@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17334b">
+<title>WP SMART F&amp;B – Vận hành tiệc</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317334b'/%3E%3Cpath d='M16 5v22' stroke='%23d8344f' stroke-width='3'/%3E%3Cg fill='%23ffe38b'%3E%3Ccircle cx='8' cy='10' r='2.6'/%3E%3Ccircle cx='8' cy='21' r='2.6'/%3E%3Ccircle cx='24' cy='10' r='2.6'/%3E%3Ccircle cx='24' cy='21' r='2.6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="CSS/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><b>WP SMART F&amp;B</b><span>White Palace Võ Văn Kiệt</span></a>
+  <nav id="topNav" hidden>
+    <a href="#/" data-nav="home">Sảnh tiệc</a>
+    <a href="#/phan-quyen" data-nav="users" id="navUsers" hidden>Phân quyền <span class="badge" id="pendingBadge" hidden></span></a>
+  </nav>
+  <div class="me" id="me" hidden>
+    <span id="sync" class="sync" role="status"></span>
+    <span class="who"><b id="meName"></b><small id="meRole"></small></span>
+    <button class="ghost" id="btnLogout">Đăng xuất</button>
+  </div>
+</header>
+
+<main>
+  <section id="vLoading" class="center"><p>Đang mở…</p></section>
+
+  <section id="vLogin" class="center" hidden>
+    <div class="login">
+      <h1>Vận hành tiệc</h1>
+      <p>Xếp nhân sự và đếm khách cho từng sảnh, mọi thiết bị cùng thấy một dữ liệu.</p>
+      <button id="btnGoogle" class="google"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.300 0 24 0 14.600 0 6.500 5.400 2.600 13.200l7.900 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.500c0-1.600-.2-3.100-.4-4.500H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.500z"/><path fill="#FBBC05" d="M10.500 28.600A14.500 14.500 0 0 1 10.500 19.400l-7.900-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-5 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg> Đăng nhập bằng Google (Gmail)</button>
+      <p id="loginError" class="error" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="vProblem" class="center" hidden><div class="login"><h1>Chưa mở được dữ liệu</h1><p id="problemText"></p><button onclick="location.reload()">Thử lại</button></div></section>
+
+  <section id="vHome" hidden>
+    <div class="head"><div><h1>Sảnh tiệc</h1><p id="homeNote" class="hint"></p></div><button id="btnAddHall" hidden>Thêm sảnh</button></div>
+    <div id="hallCards" class="cards"></div>
+  </section>
+
+  <section id="vHall" hidden>
+    <div class="head"><div><a class="back" href="#/">‹ Sảnh tiệc</a><h1 id="hallName"></h1><p id="hallInfo" class="hint"></p></div>
+      <div class="row"><button class="secondary" id="btnEditHall" hidden>Sửa sảnh</button><button id="btnAddEvent">Tạo tiệc mới</button></div></div>
+    <div id="eventList" class="list"></div>
+    <button class="secondary" id="btnMore" hidden>Xem thêm tiệc cũ</button>
+  </section>
+
+  <section id="vUsers" hidden>
+    <div class="head"><div><h1>Phân quyền</h1><p class="hint">Bật sảnh nào thì admin phụ chỉ xem và thao tác được trong sảnh đó. Thay đổi có hiệu lực ngay.</p></div></div>
+    <form id="formUser" class="panel inline"><label>Gmail cần thêm<input id="newEmail" type="email" required placeholder="ten@gmail.com" autocomplete="off"></label><button>Thêm người</button></form>
+    <div id="userList" class="list"></div>
+  </section>
+
+  <section id="vEvent" hidden>
+    <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" id="btnDelEvent">Xóa tiệc</button></div>
+    <nav class="tabs"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button></nav>
+
+    <div id="staffTab">
+      <section class="panel controls"><h2>Thông tin sự kiện</h2><div class="fields">
+        <label>Tên sự kiện<input id="event"></label>
+        <label>Sảnh<input id="venue" readonly></label>
+        <label>Ngày<input id="date" type="date"></label>
+        <label>Giờ<input id="time" type="time"></label>
+        <label>Khách / bàn<input id="pax" type="number" min="1"></label>
+        <label>Menu<select id="menu"><option value="portion">Portion</option><option value="share">Share</option></select></label>
+        <label>Thức uống<input id="drink"></label>
+        <label>Thời lượng<input id="duration"></label>
+      </div></section>
+      <section class="panel controls"><h2>Cấu hình layout</h2><div class="fields">
+        <label>Dãy bàn (| chia catwalk)<input id="layout"></label>
+        <label>Bar<input id="bar" type="number" min="0" max="3"></label>
+        <label>Đầu băng chuyền<input id="belt" type="number" min="0" max="2"></label>
+        <label>Đầu lau mâm<input id="wash" type="number" min="0" max="2"></label>
+        <label>Menu đặc biệt<input id="special" type="number" min="0"></label>
+        <label>Take Care<input id="care" type="number" min="0"></label>
+        <label>Bàn dự phòng (đã nằm trong layout)<input id="reserve" type="number" min="0"></label>
+        <label>Portion: cho nam đứng bàn<select id="allow"><option value="no">Không</option><option value="yes">Có</option></select></label>
+      </div></section>
+      <section class="panel controls"><h2>Danh sách nhân sự</h2>
+        <p class="hint">Mỗi dòng: Tên - Fulltime / 5H / A / SV / B / C. Thứ tự ưu tiên: Fulltime &gt; 5H &gt; A &gt; SV &gt; B &gt; C. Trưởng nhóm nhập riêng.</p>
+        <div class="two"><label>Nhân sự nữ (Tên - Hạng)<textarea id="femaleStaff"></textarea></label><label>Nhân sự nam (Tên - Hạng)<textarea id="maleStaff"></textarea></label></div>
+        <label>Trưởng nhóm (mỗi dòng một tên)<textarea id="leaders" class="short"></textarea></label>
+        <details><summary>Định dạng 4 cột cũ (Tên; Nam/Nữ; Loại; Hạng)</summary><textarea id="staff"></textarea></details>
+        <div class="row"><button onclick="generate()">Xếp sơ đồ</button><button class="secondary" id="btnDemo">Nạp dữ liệu mẫu</button></div></section>
+      <section class="panel" id="output"><h2 class="controls">Sơ đồ phân bổ</h2><div id="result"></div></section>
+      <div class="actions"><button onclick="window.print()">In / Lưu PDF A3</button><button onclick="exportCSV()">Xuất CSV cho Excel</button><button class="secondary" onclick="clearSelection()">Bỏ chọn vị trí</button>
+        <p class="hint">Đổi vị trí: kéo tên thả lên tên khác, hoặc bấm lần lượt hai tên. Cụm bàn đi theo nhân sự. Kiểm tra lại cảnh báo sau khi đổi.</p></div>
+    </div>
+
+    <section id="guestTab" class="panel" hidden>
+      <div class="actions"><button onclick="guestInit()">Cập nhật layout từ sự kiện</button><button onclick="guestCSV()">Xuất CSV</button><button onclick="window.print()">In / PDF</button></div>
+      <p id="guestStale" class="notice" hidden>Layout sự kiện đã khác với sơ đồ đếm khách. Bấm “Cập nhật layout từ sự kiện” để dùng layout mới.</p>
+      <h2 id="guestTitle"></h2><div id="guestKitchen" class="fields"></div><div id="guestTotals" class="summary"></div><div id="guestGrid"></div>
+      <p class="hint">Ô trống: chưa đếm. Nhập 0 nếu không có khách. DP: bàn dự phòng chưa mở, không tính tổng.</p>
+    </section>
+  </section>
+</main>
+
+<dialog id="dlgHall">
+  <form id="formHall" novalidate>
+    <h2 id="dlgHallTitle">Thêm sảnh</h2>
+    <nav class="tabs" id="hallTabs"><button type="button" data-mode="one" aria-pressed="true">Một sảnh</button><button type="button" data-mode="many" aria-pressed="false">Nhiều sảnh</button></nav>
+    <div id="hallOne"><div class="fields">
+      <label class="wide">Tên sảnh<input id="h_name" maxlength="60"></label>
+      <label class="wide">Dãy bàn (| chia catwalk)<input id="h_layout"></label>
+      <div class="wide" id="h_preview"></div>
+      <label>Khách / bàn<input id="h_pax" type="number" min="1" max="50"></label>
+      <label>Bar<input id="h_bar" type="number" min="0" max="3"></label>
+      <label>Đầu băng chuyền<input id="h_belt" type="number" min="0" max="2"></label>
+      <label>Đầu lau mâm<input id="h_wash" type="number" min="0" max="2"></label>
+      <label>Menu đặc biệt<input id="h_special" type="number" min="0" max="20"></label>
+      <label>Take Care<input id="h_care" type="number" min="0" max="20"></label>
+    </div><p class="hint">Tiệc mới trong sảnh sẽ lấy sẵn các số này. Tiệc đã tạo không bị đổi.</p></div>
+    <div id="hallMany" hidden>
+      <p class="hint">Mỗi dòng một sảnh, cách nhau bằng dấu chấm phẩy:<br><b>Tên ; dãy bàn ; bar ; băng chuyền ; lau mâm ; khách/bàn</b><br>Bốn số cuối có thể bỏ trống.</p>
+      <textarea id="h_bulk" class="short" placeholder="NORA ; 5-6-6-5 | 5-6-6-5 ; 2 ; 1 ; 1 ; 10&#10;LUNA ; 4-5-4 | 4-5-4 ; 1 ; 1 ; 1 ; 10"></textarea>
+      <div id="h_bulkPreview"></div>
+    </div>
+    <p id="hallError" class="error" role="alert"></p>
+    <div class="row end"><button type="button" class="secondary danger" id="btnDelHall" hidden>Xóa sảnh</button><span class="grow"></span><button type="button" class="secondary" id="btnCancelHall">Hủy</button><button id="btnSaveHall">Lưu sảnh</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="JS/phan-bo.js"></script>
+<script src="JS/dem-khach.js"></script>
+<script type="module" src="JS/app.js"></script>
+</body>
+</html>
