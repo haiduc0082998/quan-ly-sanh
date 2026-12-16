@@ -712,7 +712,7 @@ function fillDoorPositions(){
   if(idx>=0)s.p=model.unused.splice(idx,1)[0];
   else if(s.role!=='drink'){
    // Door jobs take precedence over service/support jobs; never silently duplicate personnel.
-   const candidates=model.slots.filter(x=>x.p&&x.kind!=='leader'&&doorEligible(x.p,s.role));
+   const candidates=model.slots.filter(x=>x.p&&['bar','runner','belt','wash','special','care'].includes(x.kind)&&doorEligible(x.p,s.role));
    candidates.sort((a,b)=>({bar:0,runner:1,belt:2,wash:3,special:4,care:5,service:6}[a.kind]??9)-({bar:0,runner:1,belt:2,wash:3,special:4,care:5,service:6}[b.kind]??9));
    const donor=candidates[0];if(donor){s.p=donor.p;donor.p=null;model.warnings.push('Đã chuyển '+s.p.name+' sang '+s.label+'; cần bổ sung '+donor.label);}
   }
@@ -745,18 +745,28 @@ function toggleDoorLock(key){
  s.locked=!s.locked;model.edited=true;render();window.onPlan?.();
 }
 function renderDoorPositions(m){
- const slots=(m.doorSlots||[]).filter(s=>s.role!=='drink'), missing=slots.filter(s=>!s.p).length;
- let html='<section class="door-positions"><div class="door-head"><h3>PHÂN CÔNG CỬA & RÓT RƯỢU, NƯỚC</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA / NƯỚC</button></div>';
- html+='<p class="hint">8 vị trí cửa cố định. Rót rượu, nước: 1 người/2 dãy khi bật. Thiếu: <strong>'+missing+'</strong></p>';
- html+='<div class="door-grid">';
- for(const s of slots){
+ const slots=(m.doorSlots||[]).filter(s=>s.role!=='drink');
+ const by=(role,side,n)=>slots.find(s=>s.role===role&&s.side===side&&(role!=='greeting'||s.key.endsWith('-'+n)));
+ const choose=(s)=>{
+  if(!s)return '<span>—</span>';
   const available=[...m.unused,...m.slots.filter(x=>x.kind!=='leader'&&x.p).map(x=>x.p)].filter(p=>doorEligible(p,s.role));
-  const options=[{name:'',label:'— CHƯA CÓ NHÂN SỰ —'},...available.map(p=>({name:p.name,label:p.name+' – '+p.level}))];
-  if(s.p)options.push({name:s.p.name,label:s.p.name+' – '+s.p.level+(s.kiêm?' · KIÊM':'')});
-  const unique=new Map(options.map(x=>[x.name,x]));
-  html+='<div class="door-card '+(!s.p?'door-missing':'')+'"><b>'+esc(s.label)+'</b><small>'+esc(s.side)+'</small><select '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)">';
-  for(const o of unique.values())html+='<option value="'+esc(o.name)+'" '+(s.p?.name===o.name?'selected':'')+'>'+esc(o.label)+'</option>';
-  html+='</select><button type="button" onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
+  if(s.p)available.push(s.p);
+  const unique=new Map(available.map(p=>[p.name,p]));
+  let html='<div class="door-cell"><select aria-label="'+esc(s.label+' '+s.side)+'" '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>';
+  for(const p of unique.values())html+='<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>';
+  html+='</select><button type="button" aria-label="Khóa phân công" onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
+  return html;
+ };
+ const rows=[
+  ['MỞ CỬA LÊN MÓN','fooddoor',1],
+  ['ĐÓN KHÁCH ĐẦU GIỜ & TRONG LỄ','greeting',1],
+  ['ĐÓN KHÁCH BỔ SUNG','greeting',2],
+  ['MỞ CỬA LÀM LỄ','ceremony',1]
+ ];
+ let html='<section class="door-positions"><div class="door-head"><h3>NHÂN SỰ CỬA</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA</button></div><div class="door-table"><div class="door-table-heading">TRÁI</div><div class="door-table-heading">NHIỆM VỤ</div><div class="door-table-heading">PHẢI</div>';
+ for(const [label,role,n] of rows){
+  html+=choose(by(role,'TRÁI',n))+'<div class="door-task">'+esc(label)+'</div>'+choose(by(role,'PHẢI',n));
  }
- html+='</div></section>';return html;
+ html+='</div></section>';
+ return html;
 }
