@@ -934,3 +934,45 @@ dialog .fields {
 .door-cell select{min-width:0;width:100%;font-size:13px}
 .door-cell button{flex:0 0 auto;padding:6px}
 @media(max-width:650px){.door-table{grid-template-columns:minmax(0,1fr) minmax(100px,1fr) minmax(0,1fr)}.door-cell{padding:4px;flex-wrap:wrap}.door-cell select{font-size:12px}.door-task{font-size:11px;padding:5px}.door-cell button{font-size:12px}}
+
+/* Compact door roster at the foot of the hall, matching the support stations. */
+.door-positions{margin:10px 0 0;padding:10px;background:#f3f7fa}
+.door-head h3{font-size:14px}
+.door-table{margin-top:7px;grid-template-columns:minmax(0,1fr) minmax(140px,1.1fr) minmax(0,1fr)}
+.door-table-heading{padding:7px}
+.door-cell,.door-task{padding:6px}
+.door-print-name{display:none}
+.print-plan-button{margin:0 0 10px}
+
+/* A4 landscape: one-page operational board, no edit controls or overflow clipping. */
+@page{size:A4 landscape;margin:5mm}
+@media print{
+ html,body{width:287mm!important;min-width:0!important;margin:0!important;padding:0!important;background:white!important;color:#172e40!important}
+ body{font-family:Arial,sans-serif!important;font-size:7px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,.top,main>section:not(#vEvent),#vEvent> :not(#staffTab),#staffTab> :not(#result),.print-plan-button,.door-head button,.door-cell select,.door-cell button,.warning,.unused-panel,.hint,#result>.hint,.actions,.tabs,.notice,#toast{display:none!important}
+ main,#vEvent,#staffTab,#result{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+ #result>h2{font-size:13px!important;margin:0 0 2mm!important}
+ #result>div[style*="text-align:center"]{font-size:8px!important;margin:0 0 2mm!important}
+ #result>.summary{font-size:7px!important;padding:3px!important;margin:2px 0!important}
+ .stage{padding:4px!important;margin:2mm auto!important;font-size:9px!important;width:40%!important}
+ .hall.aligned{--lane:20mm!important;display:grid!important;width:100%!important;max-width:100%!important;grid-template-columns:7mm repeat(4,minmax(0,1fr)) 6mm repeat(4,minmax(0,1fr)) 7mm!important;grid-template-rows:max-content max-content max-content max-content!important;gap:1mm!important;overflow:visible!important;align-items:start!important}
+ .hall.aligned .lane{min-width:0!important;width:auto!important;overflow:visible!important}
+ .hall.aligned .lane h4{font-size:8px!important;padding:3px!important;margin:0!important}
+ .hall.aligned .table,.hall.aligned.share .table{min-height:0!important;height:12.5mm!important;margin:1px 0!important;padding:2px!important;font-size:7px!important;break-inside:avoid}
+ .hall.aligned .person,.hall.aligned.share .person{font-size:6.5px!important;line-height:1.15!important;margin:1px 0!important;padding:2px!important;overflow-wrap:anywhere}
+ .hall.aligned .barrail,.hall.aligned .sideextras{min-width:0!important;gap:2px!important}
+ .hall.aligned .slot{padding:3px!important;font-size:7px!important;min-width:0!important}
+ .hall.aligned .slot b,.beverage-in-lead b{font-size:7px!important}
+ .hall.aligned .leader-with-drink{gap:2px!important}
+ .beverage-in-lead{padding:3px!important;gap:2px!important}
+ .beverage-in-lead .person{padding:2px!important;font-size:7px!important}
+ .hall.aligned .sideextras>.slot{min-width:0!important;flex:1 1 0!important}
+ .hall.aligned .walk{min-width:0!important;font-size:7px!important}
+ .door-positions{display:block!important;padding:0!important;margin:2mm 0 0!important;background:white!important;border:1px solid #b9c7d3!important;break-inside:avoid}
+ .door-head{padding:3px 6px!important}
+ .door-head h3{font-size:9px!important;margin:0!important}
+ .door-table{margin:0!important;grid-template-columns:1fr 1.2fr 1fr!important}
+ .door-table-heading{padding:3px!important;font-size:8px!important}
+ .door-cell,.door-task{padding:2px 4px!important;min-height:5mm!important;font-size:7px!important}
+ .door-print-name{display:inline!important;font-size:7px!important;text-align:center}
+}
