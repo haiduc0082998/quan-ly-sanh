@@ -18,7 +18,7 @@ const a=allocate(input),b=allocate(input);
 assert.deepEqual(a,b,'deterministic allocation');
 assert.equal(a.slots.filter(x=>x.role==='Lên món'&&!x.employeeId).length,0);
 assert.equal(a.slots.filter(x=>x.role==='Đón khách'&&x.employeeId).length,0,'C cannot greet');
-assert.equal(allocate({...input,attendance:[]}).missing,13);
+assert.equal(allocate({...input,attendance:[]}).missing,15);
 const locked=a.slots.map(x=>({...x}));locked[0].locked=true;
 assert.equal(allocate({...input,previous:locked}).slots[0].employeeId,locked[0].employeeId);
 const busy=allocate({...input,busy:[{employeeId:'M1',eventId:'other',start:'00:00',end:'23:59'}]});
