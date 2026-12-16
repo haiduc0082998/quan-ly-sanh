@@ -609,7 +609,7 @@ function render() {
       );
     })
     .join(' | ');
-  let html = renderDoorPositions(m) + `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
+  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
   let left = m.lanes.filter((l) => l.side === 0).length,
     end = m.lanes.length + 3,
     col = (n) => n + 1 + (n > left ? 1 : 0);
@@ -651,6 +651,7 @@ function render() {
     html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:4">${ss.map((s) => card([s], s.label)).join('')}</div>`;
   }
   html += '</div>';
+  html += renderDoorPositions(m);
   html += `<p class="hint">Tên lặp trên các bàn cùng cụm là nhiệm vụ chung, không phải phân bổ trùng.</p><div class="warning">${esc(w.join('\n') || 'Không phát hiện thiếu vị trí theo kiểm tra cơ bản.')}</div><div class="unused-panel"><b>NHÂN SỰ CHƯA PHÂN BỔ (${m.unused.length})</b><p class="hint">Kéo từng tên vào vị trí trống hoặc tên cần thay thế. Người bị thay sẽ trở về đây.</p><div class="unused-list">${m.unused.map((p, i) => person(-i - 1)).join('') || 'Không'}</div></div>`;
   $('result').innerHTML = html;
 }
@@ -751,7 +752,7 @@ function renderDoorPositions(m){
   const available=[...m.unused,...m.slots.filter(x=>x.p).map(x=>x.p)].filter(p=>doorEligible(p,s.role));
   if(s.p)available.push(s.p);
   const unique=new Map(available.map(p=>[p.name,p]));
-  let html='<div class="door-cell"><select aria-label="'+esc(s.label+' '+s.side)+'" '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>';
+  let html='<div class="door-cell"><span class="door-print-name">'+esc(s.p?s.p.name+' – '+s.p.level:'—')+'</span><select aria-label="'+esc(s.label+' '+s.side)+'" '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>';
   for(const p of unique.values())html+='<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>';
   html+='</select><button type="button" aria-label="Khóa phân công" onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
   return html;
@@ -762,7 +763,7 @@ function renderDoorPositions(m){
   ['ĐÓN KHÁCH BỔ SUNG','greeting',2],
   ['MỞ CỬA LÀM LỄ','ceremony',1]
  ];
- let html='<section class="door-positions"><div class="door-head"><h3>NHÂN SỰ CỬA</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA</button></div><div class="door-table"><div class="door-table-heading">TRÁI</div><div class="door-table-heading">NHIỆM VỤ</div><div class="door-table-heading">PHẢI</div>';
+ let html='<section class="door-positions"><div class="door-head"><h3>NHÂN SỰ CỬA · KIÊM NHIỆM</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA</button></div><div class="door-table"><div class="door-table-heading">TRÁI</div><div class="door-table-heading">NHIỆM VỤ</div><div class="door-table-heading">PHẢI</div>';
  for(const [label,role,n] of rows){
   html+=choose(by(role,'TRÁI',n))+'<div class="door-task">'+esc(label)+'</div>'+choose(by(role,'PHẢI',n));
  }
