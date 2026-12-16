@@ -911,3 +911,11 @@ dialog .fields {
 .door-check{display:flex;align-items:center;gap:8px}.door-check input{width:auto;margin:0}
 @media(max-width:900px){.door-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.door-grid{grid-template-columns:1fr}.door-positions{padding:10px}}
+
+/* Beverage duty is attached directly above the lead for the same lanes. */
+.leader-with-drink{display:flex;flex-direction:column;gap:8px;min-width:0}
+.leader-with-drink>.slot{width:100%;min-width:0}
+.beverage-in-lead{background:#d8e9df;border:1px solid #b5d0c0;border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:7px;text-align:center;min-width:0}
+.beverage-in-lead b{font-size:13px;color:#183b2c}
+.beverage-in-lead .person{display:block;background:#fff;border:1px solid #b9c8d0;border-radius:6px;padding:8px;overflow-wrap:anywhere}
+.beverage-in-lead .person.missing{background:#fff0f0;color:#9c1f1f}
