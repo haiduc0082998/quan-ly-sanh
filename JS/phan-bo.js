@@ -666,7 +666,7 @@ function render() {
     if(ss.length)html+='<div class="sideextras" style="grid-column:'+col(ls[0].number)+' / '+(col(ls.at(-1).number)+1)+';grid-row:4">'+ss.map(x=>card([x],x.label)).join('')+'</div>';
   }
   html += '</div>';
-  html += '<details class="door-editor"><summary>CHỈNH SỬA NHÂN SỰ CỬA (8 VỊ TRÍ)</summary>'+renderDoorPositions(m)+'</details>';
+  html += '<details class="door-editor"><summary>CHỈNH SỬA ĐÓN KHÁCH (4 NỮ) / MỞ CỬA LÀM LỄ (2 NAM)</summary>'+renderDoorPositions(m)+'</details>';
   html += `<p class="hint">Tên lặp trên các bàn cùng cụm là nhiệm vụ chung, không phải phân bổ trùng.</p><div class="warning">${esc(w.join('\n') || 'Không phát hiện thiếu vị trí theo kiểm tra cơ bản.')}</div><div class="unused-panel"><b>NHÂN SỰ CHƯA PHÂN BỔ (${m.unused.length})</b><p class="hint">Kéo từng tên vào vị trí trống hoặc tên cần thay thế. Người bị thay sẽ trở về đây.</p><div class="unused-list">${m.unused.map((p, i) => person(-i - 1)).join('') || 'Không'}</div></div>`;
   $('result').innerHTML = html;
 }
@@ -706,38 +706,42 @@ function doorDefinitions(m){
  return defs;
 }
 function fillDoorPositions(){
- if(!model){alert('Bạn cần bấm XẾP SƠ ĐỒ trước khi xếp cửa / rót nước.');return;}
+ if(!model){alert('Bạn cần bấm XẾP SƠ ĐỒ trước.');return;}
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
  const primary=model.slots.filter(s=>s.p).map(s=>s.p);
  const pool=[...new Map([...primary,...model.unused].map(p=>[p.name,p])).values()];
- const selected=new Set();
- model.doorSlots=doorDefinitions(model).map(d=>{
-  const prev=old.get(d.key);
-  const valid=prev?.p&&doorEligible(prev.p,d.role,model)&&!selected.has(prev.p.name);
-  if(valid)selected.add(prev.p.name);
-  return {...d,p:valid?prev.p:null,locked:valid&&!!prev.locked,kiêm:d.role!=='drink'};
- });
- const hard=p=>p.level!=='C';
- for(const d of model.doorSlots.filter(d=>!d.p)){
-  const assigned=model.doorSlots.filter(x=>x.role==='greeting'&&x.p);
-  const h=assigned.filter(x=>hard(x.p)).length,c=assigned.length-h;
-  const wantHard=d.role==='greeting'&&h<2&&(c>=2||h<=c);
-  const choices=pool.filter(p=>!selected.has(p.name)&&doorEligible(p,d.role,model));
-  choices.sort((a,b)=>{
-   const score=p=>(d.role==='greeting'&&hard(p)!==wantHard?100:0)+(d.role==='drink'?(primary.some(x=>x.name===p.name)?10:0):(primary.some(x=>x.name===p.name)?0:10))+p.rank;
-   return score(a)-score(b);
-  });
-  if(choices[0]){d.p=choices[0];selected.add(d.p.name);}
- }
- model.warnings=model.warnings.filter(w=>!w.startsWith('Đã chuyển ')&&!w.startsWith('Điều chuyển '));
+ const used=new Set();
+ const defs=doorDefinitions(model);
+ model.doorSlots=defs.map(d=>({...d,p:null,locked:false,kiêm:d.role!=='drink'}));
+ const take=(slot,test)=>{
+  const prev=old.get(slot.key);
+  const eligible=p=>p&&!used.has(p.name)&&doorEligible(p,slot.role,model)&&test(p);
+  let p=prev?.locked&&eligible(prev.p)?prev.p:null;
+  if(!p){
+   const list=pool.filter(eligible).sort((a,b)=>{
+    const score=x=>(primary.some(y=>y.name===x.name)?0:20)+x.rank;
+    return score(a)-score(b);
+   });
+   p=list[0]||null;
+  }
+  if(p){slot.p=p;slot.locked=!!(prev?.locked&&prev.p?.name===p.name);used.add(p.name);}
+ };
+ const greeting=model.doorSlots.filter(s=>s.role==='greeting');
+ // Exactly two experienced (FULL/5H/A/B/SV) and two C, never mix gender.
+ greeting.slice(0,2).forEach(s=>take(s,p=>p.sex==='F'&&p.level!=='C'));
+ greeting.slice(2,4).forEach(s=>take(s,p=>p.sex==='F'&&p.level==='C'));
+ model.doorSlots.filter(s=>s.role==='ceremony').forEach(s=>take(s,p=>p.sex==='M'));
+ model.doorSlots.filter(s=>s.role==='drink').forEach(s=>take(s,()=>true));
+ model.warnings=model.warnings.filter(w=>!w.startsWith('Thiếu nhân sự đón khách')&&!w.startsWith('Thiếu nhân sự mở cửa làm lễ'));
+ for(const s of model.doorSlots.filter(s=>!s.p&&s.role!=='drink'))model.warnings.push('Thiếu nhân sự '+s.label+' ('+s.side+'); không thay bằng nhân sự sai giới tính hoặc sai hạng.');
  model.edited=true;render();window.onPlan?.();
 }
 function assignDoor(key,value){
  if(!model)return;
  const s=model.doorSlots?.find(x=>x.key===key);if(!s||s.locked)return;
  const person=[...model.unused,...model.slots.filter(x=>x.p).map(x=>x.p)].find(p=>p.name===value);
- if(value&&(!person||!doorEligible(person,s.role)))return alert('Không đúng điều kiện vị trí.');
+ if(value&&(!person||!doorEligible(person,s.role,model)|| (s.role==='greeting'&&((Number(s.key.split('-').at(-1))<=2)!==(person.level!=='C')))))return alert('Không đúng điều kiện vị trí.');
  if(value&&model.doorSlots.some(x=>x!==s&&x.role===s.role&&x.p?.name===value))
   return alert('Nhân viên đã có nhiệm vụ cùng loại ở vị trí khác.');
  s.p=value?person:null;
