@@ -702,43 +702,41 @@ function fillDoorPositions(){
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
  const defs=doorDefinitions(model);
- model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:!!old.get(d.key)?.kiêm}));
- // Return staff from obsolete positions to unused.
- for(const [key,s] of old)if(!defs.some(d=>d.key===key)&&s.p&&!s.kiêm)model.unused.push(s.p);
+ // Restore old exclusive allocations from previous algorithm before changing to time-shared duties.
+ for(const prev of old.values()){
+  if(prev.p&&!prev.kiêm&&!model.slots.some(x=>x.p?.name===prev.p.name)&&!model.unused.some(x=>x.name===prev.p.name))
+   model.unused.push(prev.p);
+ }
+ model.warnings=model.warnings.filter(w=>!w.startsWith('Đã chuyển ')&&!w.startsWith('Điều chuyển '));
+ model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:true}));
+ const pool=[...model.slots.filter(x=>x.p).map(x=>x.p),...model.unused];
+ const usedByRole=new Map();
+ for(const s of model.doorSlots)if(s.p){
+  if(!usedByRole.has(s.role))usedByRole.set(s.role,new Set());
+  usedByRole.get(s.role).add(s.p.name);
+ }
  const order={ceremony:0,fooddoor:1,greeting:2,drink:3};
  const queue=model.doorSlots.filter(s=>!s.locked&&!s.p).sort((a,b)=>order[a.role]-order[b.role]);
  for(const s of queue){
-  let idx=model.unused.findIndex(p=>doorEligible(p,s.role));
-  if(idx>=0)s.p=model.unused.splice(idx,1)[0];
-  else if(s.role!=='drink'){
-   // Door jobs take precedence over service/support jobs; never silently duplicate personnel.
-   const candidates=model.slots.filter(x=>x.p&&['bar','runner','belt','wash','special','care'].includes(x.kind)&&doorEligible(x.p,s.role));
-   candidates.sort((a,b)=>({bar:0,runner:1,belt:2,wash:3,special:4,care:5,service:6}[a.kind]??9)-({bar:0,runner:1,belt:2,wash:3,special:4,care:5,service:6}[b.kind]??9));
-   const donor=candidates[0];if(donor){s.p=donor.p;donor.p=null;model.warnings.push('Đã chuyển '+s.p.name+' sang '+s.label+'; cần bổ sung '+donor.label);}
-  }
- }
- // Drink duty can be shared by one existing door employee, but not by table staff.
- for(const s of queue.filter(s=>s.role==='drink'&&!s.p)){
-  const used=new Set(model.doorSlots.filter(x=>x.role==='drink'&&x.p).map(x=>x.p.name));
-  const door=model.doorSlots.find(x=>x.role!=='drink'&&x.p&&!used.has(x.p.name));
-  if(door){s.p=door.p;s.kiêm=true;}
+  const used=usedByRole.get(s.role)||new Set();
+  const eligible=pool.filter(p=>doorEligible(p,s.role)&&!used.has(p.name));
+  // Prefer available staff, then existing table staff. No original assignment is removed.
+  eligible.sort((a,b)=>Number(model.slots.some(x=>x.p?.name===a.name))-Number(model.slots.some(x=>x.p?.name===b.name)));
+  const person=eligible[0];
+  if(person){s.p=person;s.kiêm=true;used.add(person.name);usedByRole.set(s.role,used);}
  }
  model.edited=true;render();window.onPlan?.();
- const target=document.querySelector('#result .door-positions');
- target?.scrollIntoView({behavior:'smooth',block:'start'});
+ document.querySelector('#result .door-positions')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function assignDoor(key,value){
  if(!model)return;
  const s=model.doorSlots?.find(x=>x.key===key);if(!s||s.locked)return;
- if(value&&model.doorSlots.some(x=>x!==s&&x.p?.name===value))return alert('Nhân viên đã được phân công cửa hoặc rót nước.');
- const idx=model.unused.findIndex(p=>p.name===value);
- const donor=model.slots.find(x=>x.p?.name===value&&x.kind!=='leader');
- const chosen=idx>=0?model.unused[idx]:donor?.p;
- if(value&&(!chosen||!doorEligible(chosen,s.role)))return alert('Không đúng điều kiện vị trí.');
- if(s.p&&!s.kiêm)model.unused.push(s.p);
- if(value){if(idx>=0)model.unused.splice(idx,1);else if(donor){donor.p=null;model.warnings.push('Điều chuyển '+value+' sang '+s.label+'; cần bổ sung '+donor.label);}}
- s.p=value?chosen:null;
- s.kiêm=false;s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
+ const person=[...model.unused,...model.slots.filter(x=>x.p).map(x=>x.p)].find(p=>p.name===value);
+ if(value&&(!person||!doorEligible(person,s.role)))return alert('Không đúng điều kiện vị trí.');
+ if(value&&model.doorSlots.some(x=>x!==s&&x.role===s.role&&x.p?.name===value))
+  return alert('Nhân viên đã có nhiệm vụ cùng loại ở vị trí khác.');
+ s.p=value?person:null;
+ s.kiêm=true;s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
 }
 function toggleDoorLock(key){
  const s=model?.doorSlots?.find(x=>x.key===key);if(!s)return;
@@ -749,7 +747,7 @@ function renderDoorPositions(m){
  const by=(role,side,n)=>slots.find(s=>s.role===role&&s.side===side&&(role!=='greeting'||s.key.endsWith('-'+n)));
  const choose=(s)=>{
   if(!s)return '<span>—</span>';
-  const available=[...m.unused,...m.slots.filter(x=>x.kind!=='leader'&&x.p).map(x=>x.p)].filter(p=>doorEligible(p,s.role));
+  const available=[...m.unused,...m.slots.filter(x=>x.p).map(x=>x.p)].filter(p=>doorEligible(p,s.role));
   if(s.p)available.push(s.p);
   const unique=new Map(available.map(p=>[p.name,p]));
   let html='<div class="door-cell"><select aria-label="'+esc(s.label+' '+s.side)+'" '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>';
