@@ -607,7 +607,7 @@ function render() {
       );
     })
     .join(' | ');
-  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
+  let html = renderDoorPositions(m) + `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
   let left = m.lanes.filter((l) => l.side === 0).length,
     end = m.lanes.length + 3,
     col = (n) => n + 1 + (n > left ? 1 : 0);
@@ -644,7 +644,6 @@ function render() {
     html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:4">${ss.map((s) => card([s], s.label)).join('')}</div>`;
   }
   html += '</div>';
-  html += renderDoorPositions(m);
   html += `<p class="hint">Tên lặp trên các bàn cùng cụm là nhiệm vụ chung, không phải phân bổ trùng.</p><div class="warning">${esc(w.join('\n') || 'Không phát hiện thiếu vị trí theo kiểm tra cơ bản.')}</div><div class="unused-panel"><b>NHÂN SỰ CHƯA PHÂN BỔ (${m.unused.length})</b><p class="hint">Kéo từng tên vào vị trí trống hoặc tên cần thay thế. Người bị thay sẽ trở về đây.</p><div class="unused-list">${m.unused.map((p, i) => person(-i - 1)).join('') || 'Không'}</div></div>`;
   $('result').innerHTML = html;
 }
@@ -692,7 +691,7 @@ function doorDefinitions(m){
  return defs;
 }
 function fillDoorPositions(){
- if(!model)return;
+ if(!model){alert('Bạn cần bấm XẾP SƠ ĐỒ trước khi xếp cửa / rót nước.');return;}
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
  const defs=doorDefinitions(model);
@@ -712,6 +711,8 @@ function fillDoorPositions(){
   if(door){s.p=door.p;s.kiêm=true;}
  }
  model.edited=true;render();window.onPlan?.();
+ const target=document.querySelector('#result .door-positions');
+ target?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function assignDoor(key,value){
  if(!model)return;
