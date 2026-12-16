@@ -609,7 +609,7 @@ function render() {
       );
     })
     .join(' | ');
-  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
+  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(105px,.85fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(105px,.85fr)">`;
   let left = m.lanes.filter((l) => l.side === 0).length,
     end = m.lanes.length + 3,
     col = (n) => n + 1 + (n > left ? 1 : 0);
@@ -644,21 +644,30 @@ function render() {
 
     }
   }
-  // One compact, clearly visible door crew card under each half's runner row.
+  // Peripheral equipment: each side has its own belt and tray washing positions.
+  for(let side=0;side<2;side++){
+    const edge=side===0?1:end;
+    const sideIndex=side+1;
+    const equipment=m.slots.filter(x=>['belt','wash'].includes(x.kind)&&Number(x.label.match(/\\d+$/)?.[0])===sideIndex);
+    if(equipment.length)html+='<div class="edge-equipment" style="grid-column:'+edge+';grid-row:3 / 5">'+equipment.map(x=>card([x],x.label)).join('')+'</div>';
+  }
+  // The final row is reserved for opening doors and welcoming guests.
   for(let side=0;side<2;side++){
     const lanes=m.lanes.filter(l=>l.side===side);
     if(!lanes.length)continue;
     const sideName=side===0?'TRÁI':'PHẢI';
-    const crew=['ceremony','fooddoor'].map(role=>(m.doorSlots||[]).find(d=>d.side===sideName&&d.role===role));
-    const cells=crew.map(d=>'<span class="person '+(d?.p?'':'missing')+'">'+esc(d?.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NHÂN SỰ')+'</span>').join('');
-    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:4"><b>NHÂN SỰ MỞ CỬA · '+sideName+'</b><div class="door-summary-people">'+cells+'</div></div>';
+    const roles=[['ceremony','MỞ CỬA LÀM LỄ'],['fooddoor','MỞ CỬA LÊN MÓN'],['greeting','ĐÓN KHÁCH']];
+    const tasks=roles.map(([role,title])=>{
+      const found=(m.doorSlots||[]).filter(d=>d.side===sideName&&d.role===role);
+      const names=found.map(d=>'<span class="person '+(d.p?'':'missing')+'">'+esc(d.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NV')+'</span>').join('');
+      return '<div class="door-duty"><b>'+title+'</b><div class="door-duty-names">'+names+'</div></div>';
+    }).join('');
+    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:5"><b>NHÂN SỰ MỞ CỬA · ĐÓN KHÁCH · '+sideName+'</b><div class="door-summary-tasks">'+tasks+'</div></div>';
   }
-  for (let side = 0; side < 2; side++) {
-    let ls = m.lanes.filter((l) => l.side === side);
-    let ss = m.slots.filter(
-      (s) => ['belt', 'wash', 'special', 'care'].includes(s.kind) && (Number(s.label.match(/\d+$/)[0]) - 1) % 2 === side,
-    );
-    html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:5">${ss.map((s) => card([s], s.label)).join('')}</div>`;
+  for(let side=0;side<2;side++){
+    const ls=m.lanes.filter(l=>l.side===side);
+    const ss=m.slots.filter(x=>['special','care'].includes(x.kind)&&(Number(x.label.match(/\\d+$/)?.[0])-1)%2===side);
+    if(ss.length)html+='<div class="sideextras" style="grid-column:'+col(ls[0].number)+' / '+(col(ls.at(-1).number)+1)+';grid-row:4">'+ss.map(x=>card([x],x.label)).join('')+'</div>';
   }
   html += '</div>';
   html += '<details class="door-editor"><summary>CHỈNH SỬA NHÂN SỰ CỬA (8 VỊ TRÍ)</summary>'+renderDoorPositions(m)+'</details>';
