@@ -1012,3 +1012,21 @@ dialog .fields {
  .hall.aligned>.sideextras{grid-row:4!important}
  .door-editor{display:none!important}
 }
+
+/* 2026-12-16: explicit door roster in the vacant row below runner, no overlay. */
+.hall.aligned{grid-template-rows:repeat(5,max-content)!important}
+.hall.aligned>.door-summary-card{grid-row:4!important;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;background:#eaf1f7;border:1px solid #bfceda;border-radius:8px;padding:9px;text-align:center}
+.door-summary-card>b{font-size:12px;color:#17334b}
+.door-summary-people{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.door-summary-people>.person{min-width:0;overflow-wrap:anywhere;padding:7px 3px;background:#fff;border:1px solid #c4d0da;border-radius:5px;font-size:12px}
+.hall.aligned>.sideextras{grid-row:5!important}
+.door-editor{margin-top:8px}
+.door-editor:not([open]) .door-positions{display:none}
+@media print{
+ .hall.aligned{grid-template-rows:repeat(5,max-content)!important}
+ .hall.aligned>.door-summary-card{grid-row:4!important;padding:3px!important;gap:2px!important}
+ .door-summary-card>b{font-size:7px!important}
+ .door-summary-people>.person{font-size:7px!important;padding:2px!important}
+ .hall.aligned>.sideextras{grid-row:5!important}
+ .door-editor{display:none!important}
+}
