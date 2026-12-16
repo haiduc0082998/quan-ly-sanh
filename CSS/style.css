@@ -898,3 +898,6 @@ dialog .fields {
 .lack {
   color: #a3162b;
 }
+
+
+.kitchen-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:16px 0}.kitchen-cards article{background:#f6f9fc;border:1px solid #cbd5e1;border-radius:12px;padding:20px}.kitchen-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}.kitchen-metrics strong{display:block;font-size:clamp(26px,5vw,54px);color:#17334b}.kitchen-cards progress{width:100%;accent-color:#14805e}.notice.confirmed{background:#e2f6eb;color:#146b3f}.gcell button{font-size:11px;padding:7px;margin:3px 0;width:100%}.gcell small{display:block}.gcell button:disabled{opacity:.45;cursor:not-allowed}#guestScope details{margin:12px 0;padding:12px;border:1px solid #ccd9e5;border-radius:8px}#guestScopeRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}#kitchenData .summary{font-size:20px} 

@@ -87,8 +87,9 @@ function parseLayout(text) {
     throw Error('Mỗi dãy từ 1 đến 30 bàn, tối đa 30 dãy.');
   return sides;
 }
+function staffSignature(){return JSON.stringify(['layout','menu','pax','bar','belt','wash','special','care','reserve','allow','staff','femaleStaff','maleStaff','leaders'].map(k=>$(k).value));}
 function generate() {
-  if (model?.edited && !confirm('Sơ đồ đang có vị trí đổi tay. Xếp lại sẽ bỏ các thay đổi đó. Tiếp tục?')) return;
+  if(window.staffCanEdit && !window.staffCanEdit())return;  if (model?.edited && !confirm('Sơ đồ đang có vị trí đổi tay. Xếp lại sẽ bỏ các thay đổi đó. Tiếp tục?')) return;
   try {
     let sides = parseLayout($('layout').value);
     let people = [],
@@ -116,12 +117,14 @@ function generate() {
       grade = grade.toUpperCase();
       if (type === 'FULLTIME') type = 'FULL';
       if (type === 'SH') type = '5H';
+      if (type === 'PARTTIME') type = 'PT';
       if (['A', 'B', 'C'].includes(type)) {
         grade = type;
         type = 'CL';
       }
       let level = ['FULL', '5H', 'SV'].includes(type) ? type : grade || type;
       let rank = ['FULL', '5H', 'A', 'SV', 'B', 'C'].indexOf(level);
+      if (level === 'PT') rank = 1;
       if (rank < 0) rank = 6;
       let old = rank < 5,
         fresh = level === 'C';
@@ -445,6 +448,7 @@ function generate() {
       }
     }
     model = {
+      inputSignature: staffSignature(),
       slots,
       lanes,
       groups,
@@ -518,6 +522,7 @@ function allowed(s, p) {
   return p.sex === 'M' && (!s.extra || p.old);
 }
 function swap(id) {
+  if(window.staffCanEdit && !window.staffCanEdit())return;
   if (selected === null) {
     selected = id;
     render();
@@ -663,3 +668,4 @@ function exportCSV() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+

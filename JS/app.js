@@ -25,6 +25,8 @@ let usersReady = false;
 let hallsReady = false;
 
 const isMain = () => me?.role === 'main';
+const isKitchen = () => me?.role === 'kitchen';
+const kitchenRef = (hid,eid) => doc(db,'halls',hid,'kitchenEvents',eid);
 const byName = (a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true });
 const userRef = (email) => doc(db, 'users', email);
 const hallRef = (id) => doc(db, 'halls', id);
@@ -101,6 +103,7 @@ addEventListener('hashchange', go);
 function go() {
   if (!me) return;
   const next = readRoute();
+  if(openEvent.eid && next.eid!==openEvent.eid && guestDrafts.size && !confirm('Có bàn chưa lưu. Rời tiệc và bỏ dữ liệu đang nhập?')) {location.hash='#/sanh/'+openEvent.hid+'/tiec/'+openEvent.eid;return;}
   if (next.eid !== openEvent.eid || next.hid !== openEvent.hid) closeEvent();
   if (next.page !== 'hall' || next.hid !== openHall.hid) closeHall();
   route = next;
@@ -210,9 +213,11 @@ function applyMe(user, email, d) {
   const before = me?.role;
   me = { email, name: user.displayName || email, role: d?.role || 'sub', halls: d?.halls || [] };
   $('meName').textContent = me.name;
-  $('meRole').textContent = isMain() ? 'Admin chính' : 'Admin phụ';
+  $('meRole').textContent = isMain() ? 'Admin chính' : isKitchen() ? 'Bếp · chỉ xem' : 'Admin phụ';
   $('navUsers').hidden = $('btnAddHall').hidden = $('btnEditHall').hidden = !isMain();
+  $('btnAddEvent').hidden = isKitchen();
   if (before !== me.role || watching !== email) {
+    if(before && before!==me.role){closeEvent();closeHall();}
     watching = email;
     hallUnsubs.forEach((f) => f());
     hallUnsubs = new Map();
@@ -240,6 +245,7 @@ function watchHalls() {
       $('pendingBadge').hidden = !wait;
       $('pendingBadge').textContent = wait;
       if (route.page === 'users') drawUsers();
+      if (openEvent.eid && isMain()) drawGuestScope();
       if (route.page === 'home') drawHome();
     }, fail));
     return;
@@ -418,7 +424,7 @@ $('btnDelHall').onclick = async () => {
       const q = await getDocs(query(collection(db, 'halls', h.id, 'events'), limit(200)));
       if (q.empty) break;
       const batch = writeBatch(db);
-      q.docs.forEach((d) => batch.delete(d.ref));
+      q.docs.forEach((d) => {batch.delete(d.ref);batch.delete(kitchenRef(h.id,d.id));});
       await batch.commit();
     }
     const batch = writeBatch(db);
@@ -454,13 +460,13 @@ function startHall() {
 function listenEvents() {
   openHall.stop?.();
   const hid = openHall.hid;
-  openHall.stop = onSnapshot(query(collection(db, 'halls', hid, 'events'), orderBy('f.date', 'desc'), limit(openHall.size)), (q) => {
+  openHall.stop = onSnapshot(query(collection(db, 'halls', hid, isKitchen()?'kitchenEvents':'events'), orderBy('f.date', 'desc'), limit(openHall.size)), (q) => {
     $('btnMore').hidden = q.size < openHall.size;
     $('eventList').innerHTML =
       q.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.f.date + b.f.time).localeCompare(a.f.date + a.f.time))
-        .map((e) => `<a class="item" href="#/sanh/${hid}/tiec/${e.id}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small>${e.plan ? 'Đã xếp sơ đồ' : 'Chưa xếp sơ đồ'}</small></a>`)
+        .map((e) => `<a class="item" href="#/sanh/${hid}/tiec/${e.id}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small>${isKitchen()?(e.locked?'Đã chốt':'Tạm tính'):(e.plan?'Đã xếp sơ đồ':'Chưa xếp sơ đồ')}</small></a>`)
         .join('') || '<div class="empty"><b>Chưa có tiệc nào trong sảnh này.</b><br>Bấm “Tạo tiệc mới” để bắt đầu.</div>';
   }, (e) => {
     if (e.code !== 'permission-denied') fail(e);
@@ -493,7 +499,7 @@ function closeEvent() {
   flush();
   openEvent.stop?.();
   Object.assign(openEvent, { hid: null, eid: null, stop: null, data: null, plan: undefined });
-  model = selected = guest = null;
+  model = selected = guest = null; guestDrafts.clear(); guestMeta={};
   sync.pending = false;
   showSync();
 }
@@ -502,6 +508,13 @@ function startEvent() {
   if (openEvent.eid === eid) return show('vEvent');
   Object.assign(openEvent, { hid, eid, data: null, plan: undefined });
   show('vLoading');
+  if(isKitchen()){
+    $('tabStaff').hidden=$('tabGuest').hidden=$('btnDelEvent').hidden=$('tabKitchen').hidden=true;
+    $('backHall').href='#/sanh/'+hid;$('backHall').textContent='‹ '+(halls.get(hid)?.name||'Sảnh');
+    $('staffTab').hidden=$('guestTab').hidden=true;$('kitchenTab').hidden=false;
+    openEvent.stop=onSnapshot(kitchenRef(hid,eid),(s)=>{if(!s.exists())return problem('Chưa có dữ liệu bếp.');const d=s.data();$('eventTitle').textContent=d.f.event;$('eventBy').textContent='Chế độ bếp · chỉ xem'; kitchenRender({...d,title:[d.f.event,halls.get(hid)?.name,d.f.date,d.f.time].filter(Boolean).join(' · ')});show('vEvent');},fail);return;
+  }
+  $('tabStaff').hidden=$('tabGuest').hidden=$('tabKitchen').hidden=false;
   openEvent.stop = onSnapshot(eventRef(hid, eid), { includeMetadataChanges: true }, (s) => {
     if (!s.exists()) {
       if (s.metadata.fromCache && navigator.onLine) return; // chờ máy chủ trả lời
@@ -538,8 +551,8 @@ function applyEvent(s) {
     if (at !== null) el.setSelectionRange(at, at);
   }
   applyPlan();
-  guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
-  if (!$('guestTab').hidden && !d.guest && !first) guestInit();
+  guestApply(d.guest || null, {ready: Number.isInteger(d.guestRevision), revision:d.guestRevision, locked:!!d.guestLocked,lockedBy:d.guestLockedBy,admin:isMain(),canEdit:key=>WPGuest.allowed(d,me.email,isMain(),key)});
+  applyOperationPermissions();
   drawEventHead();
   showSync();
   if (first) {
@@ -558,7 +571,7 @@ function applyPlan() {
       selected = null;
     }
   }
-  render();
+  render(); checkPlanStale();
 }
 function drawEventHead() {
   const d = openEvent.data;
@@ -571,7 +584,7 @@ function drawEventHead() {
 }
 
 function queue(path, value) {
-  if (!openEvent.eid) return;
+  if (!openEvent.eid || isKitchen() || !canEditPlan()) return;
   dirty.set(path, value);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 500);
@@ -584,8 +597,8 @@ function flush() {
   const patch = { ...Object.fromEntries(dirty), ...stamp() };
   dirty.clear();
   sync.pending = true;
-  updateDoc(eventRef(openEvent.hid, openEvent.eid), patch).catch(fail);
-  showSync();
+  const promise=updateDoc(eventRef(openEvent.hid, openEvent.eid), patch);
+  promise.catch(fail); showSync();return promise;
 }
 addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => document.hidden && flush());
@@ -595,6 +608,7 @@ for (const k of FIELDS)
     queue('f.' + k, $(k).value);
     if (['event', 'date', 'time', 'drink', 'duration'].includes(k) && model) render();
     if (['event', 'date', 'time', 'pax', 'layout'].includes(k)) guestUpdate();
+    checkPlanStale();
     if (k === 'event') drawEventHead();
   });
 $('btnDemo').onclick = () => {
@@ -605,31 +619,26 @@ $('btnDemo').onclick = () => {
 };
 
 window.onField = queue;
-window.onPlan = () => {
-  queue('plan', JSON.stringify(model));
-  // Giữ sơ đồ vừa xếp trên màn hình cho tới khi bản này được ghi.
-  flush();
-};
-window.onGuestInit = (g, replace) => {
-  const ref = eventRef(openEvent.hid, openEvent.eid);
-  for (const p of [...dirty.keys()]) if (p.startsWith('guest.')) dirty.delete(p);
-  if (replace) return updateDoc(ref, { guest: g, ...stamp() }).catch(fail);
-  // Hai máy cùng mở lần đầu: chỉ máy đầu tiên tạo bảng.
-  runTransaction(db, async (tx) => {
-    const s = await tx.get(ref);
-    if (s.exists() && !s.data().guest) tx.update(ref, { guest: g, ...stamp() });
-  }).catch(fail);
+window.onPlan = async () => {
+  if(!canEditPlan())return;
+  const {hid,eid}=openEvent, expected=openEvent.data?.plan??null, payload=JSON.stringify(model),ref=eventRef(hid,eid);
+  swaps++;showSync();
+  try{await flush();await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists()||(snap.data().plan??null)!==expected)throw Error('VERSION_CONFLICT: Sơ đồ đã đổi, vui lòng xếp lại.');tx.update(ref,{plan:payload,...stamp()});});}
+  catch(e){fail(e);}finally{swaps--;if(openEvent.hid===hid&&openEvent.eid===eid){openEvent.plan=undefined;applyPlan();}showSync();}
 };
 // Đổi chỗ chạy trên bản mới nhất của máy chủ để hai người đổi cùng lúc không làm mất hay trùng nhân sự.
 window.onSwap = (from, to, expect) => {
+  if(!canEditPlan())return;
   const { hid, eid } = openEvent;
   const ref = eventRef(hid, eid);
+  const expectedPlan=openEvent.data?.plan??null;
   swaps++;
   showSync();
   swapQueue = swapQueue
     .then(() =>
       runTransaction(db, async (tx) => {
         const s = await tx.get(ref);
+        if((s.data()?.plan??null)!==expectedPlan)throw Error('moved');
         const m = JSON.parse(s.data()?.plan || 'null');
         const name = (id) => (id < 0 ? m?.unused[-id - 1] : m?.slots[id]?.p)?.name ?? null;
         if (!m || name(from) !== expect[0] || name(to) !== expect[1]) throw Error('moved');
@@ -652,7 +661,7 @@ $('btnDelEvent').onclick = () => {
   if (!confirm(`Xóa tiệc “${$('event').value || 'chưa đặt tên'}” trên mọi thiết bị? Không khôi phục được.`)) return;
   dirty.clear();
   closeEvent();
-  deleteDoc(eventRef(hid, eid)).then(() => toast('Đã xóa tiệc.'), fail);
+  const batch=writeBatch(db);batch.delete(eventRef(hid,eid));batch.delete(kitchenRef(hid,eid));batch.commit().then(()=>toast('Đã xóa tiệc.'),fail);
   location.hash = '#/sanh/' + hid;
 };
 
@@ -674,7 +683,7 @@ function drawUsers() {
       return `<div class="item user ${isPending(u) ? 'pending' : ''}" data-email="${esc(u.email)}"><div class="row"><div class="id"><b>${esc(u.name || u.email)}</b><small>${esc(u.email)}${u.lastLogin ? '' : ' · chưa đăng nhập'}${isPending(u) ? ' · chưa giao sảnh' : ''}</small></div>${
         self
           ? '<small>Bạn · Admin chính</small>'
-          : `<div class="row"><select data-role aria-label="Vai trò"><option value="sub">Admin phụ</option><option value="main" ${u.role === 'main' ? 'selected' : ''}>Admin chính</option></select><button class="secondary danger" data-del>Xóa</button></div>`
+          : `<div class="row"><select data-role aria-label="Vai trò"><option value="sub">Admin phụ</option><option value="main" ${u.role === 'main' ? 'selected' : ''}>Admin chính</option><option value="kitchen" ${u.role === 'kitchen' ? 'selected' : ''}>Bếp · chỉ xem</option></select><button class="secondary danger" data-del>Xóa</button></div>`
       }</div>${chips}</div>`;
     })
     .join('');
@@ -711,3 +720,108 @@ $('formUser').onsubmit = async (ev) => {
     fail(e);
   }
 };
+
+
+/* ---------- V2.2: quyền đếm theo dãy, giao dịch từng bàn, Dashboard bếp ---------- */
+function canEditPlan(){
+  const d=openEvent.data;
+  return !!me&&!isKitchen()&&(isMain()||(!d?.guestAccessConfigured)||d?.guestLeader===me?.email);
+}
+function checkPlanStale(){
+  let stale=false;
+  if(model)try{stale=!model.inputSignature || model.inputSignature!==staffSignature() || !WPGuest.compatible({n:model.lanes.map(l=>l.cells.length),left:model.lanes.filter(l=>l.side===0).length},parseLayout($('layout').value));}catch{stale=true;}
+  $('planStale').hidden=!stale;
+}
+function applyOperationPermissions(){
+  const d=openEvent.data;if(!d)return;
+  const can=canEditPlan();
+  $('staffTab').querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=!can;});
+  $('venue').readOnly=true;
+  // Once a count has been initialized the table IDs are frozen for the event.
+  for(const k of ['layout','reserve','event','date','time'])$(k).disabled=!can||Number.isInteger(d.guestRevision);
+  $('btnDelEvent').hidden=!isMain();
+  $('guestScope').hidden=!isMain()||!Number.isInteger(d.guestRevision);
+  if(isMain()&&!$('guestScope').hidden)drawGuestScope();
+  checkPlanStale();
+}
+window.guestError=fail;
+function requireCountDoc(d){
+  if(!d||!Number.isInteger(d.guestRevision)||!d.guest)throw Error('Admin chính cần thiết lập đếm khách.');
+}
+function requireOpenCount(d){requireCountDoc(d);if(d.guestLocked)throw Error('Số liệu đã chốt.');if(!WPGuest.compatible(d.guest,parseLayout(d.f.layout)))throw Error('Layout không khớp.');}
+function summaryOf(d,g,revision,locked,hid){
+  return {f:{event:d.f.event||'',date:d.f.date||'',time:d.f.time||''},guest:g,revision,locked,updatedAt:serverTimestamp()};
+}
+async function countTransaction(transform){
+  const {hid,eid}=openEvent;if(!hid||!eid)throw Error('Chưa chọn sự kiện.');
+  if(!navigator.onLine)throw Error('Cần có kết nối mạng để xác nhận phiên bản.');
+  const ref=eventRef(hid,eid), kr=kitchenRef(hid,eid);
+  return runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);if(!snap.exists())throw Error('Không tìm thấy sự kiện.');
+    const d=snap.data();const patch=transform(d);if(!patch)return;
+    const g=patch.guest??d.guest, rev=patch.guestRevision, locked=patch.guestLocked??d.guestLocked??false;
+    tx.update(ref,{...patch,...stamp()});
+    tx.set(kr,summaryOf(d,g,rev,locked,hid));
+  });
+}
+window.onGuestInit=async()=>{
+  if(!isMain())return;
+  try{
+    await flush();
+    await countTransaction(d=>{
+      if(Number.isInteger(d.guestRevision))return null;
+      const sides=parseLayout(d.f.layout);
+      const g=d.guest ? structuredClone(d.guest) : {n:sides.flat(),left:sides[0].length,k:{},t:{}};
+      if(!WPGuest.compatible(g,sides))throw Error('Sơ đồ đếm khách cũ khác layout. Không tự xóa dữ liệu. Hãy khôi phục cấu hình đúng với sơ đồ cũ trước khi bật.');
+      for(const key of WPGuest.keys(g)){const c=WPGuest.cell(g,key);WPGuest.validateCell(c);g.t[key]={m:c.m,c:c.c,dp:c.dp,v:c.v};}
+      for(let i=0;i<g.n.length;i++){if(g.k[i]&&!['F2','F3'].includes(g.k[i]))throw Error('Bếp cũ không phải F2 hoặc F3. Cần xử lý trước khi bật.');if(!g.k[i])g.k[i]=i<g.left?'F3':'F2';}
+      if(!d.guest){const reserve=Number(d.f.reserve||0);if(!Number.isInteger(reserve)||reserve<0||reserve>WPGuest.keys(g).length)throw Error('Số bàn dự phòng không hợp lệ.');if(reserve)for(const key of WPGuest.keys(g).slice(-reserve))g.t[key].dp=true;}
+      return {guest:g,guestKeys:WPGuest.keys(g),guestRevision:1,guestLocked:false,guestLastCell:'',guestAccessConfigured:false,guestAccess:{},guestLeader:''};
+    });toast('Đã bật đếm khách theo phiên bản.');
+  }catch(e){fail(e);}
+};
+window.onGuestSave=(key,expected,patch)=>countTransaction(d=>{
+  requireOpenCount(d);
+  if(!(isMain()||d.guestLeader===me.email||(!d.guestAccessConfigured)||WPGuest.allowed(d,me.email,false,key)))throw Error('Không thuộc khu vực phụ trách.');
+  const next=WPGuest.change(d.guest,key,expected,patch);
+  const g={...d.guest,t:{...d.guest.t,[key]:next}};
+  return {guest:g,guestRevision:d.guestRevision+1,guestLastCell:key};
+});
+window.onGuestKitchen=async(i,k)=>{
+  if(!isMain())return;
+  try{await countTransaction(d=>{requireOpenCount(d);if(!['F2','F3'].includes(k)||i<0||i>=d.guest.n.length)throw Error('Bếp không hợp lệ.');return {guest:{...d.guest,k:{...d.guest.k,[i]:k}},guestRevision:d.guestRevision+1,guestLastCell:''};});}catch(e){fail(e);guestRender();}
+};
+$('guestConfirm').onclick=async()=>{
+  if(!isMain()||guestDrafts.size)return toast('Lưu hết bàn đang nhập trước.');
+  if(!confirm('Chốt số lượng khách chính thức để báo bếp? Toàn bộ bàn sẽ bị khóa.'))return;
+  try{await countTransaction(d=>{requireOpenCount(d);const t=WPGuest.totals(d.guest);if(t.done!==t.open)throw Error('Còn bàn chưa đếm đủ. Nhập 0 nếu không có khách.');return {guestLocked:true,guestLockedBy:me.email,guestRevision:d.guestRevision+1,guestLastCell:''};});toast('Đã chốt số khách.');}catch(e){fail(e);}
+};
+$('guestReopen').onclick=async()=>{
+  if(!isMain()||!confirm('Mở khóa để điều chỉnh số khách? Bếp sẽ thấy số liệu tạm tính.'))return;
+  try{await countTransaction(d=>{requireCountDoc(d);if(!d.guestLocked)throw Error('Số khách chưa chốt.');return {guestLocked:false,guestLockedBy:'',guestRevision:d.guestRevision+1,guestLastCell:''};});}catch(e){fail(e);}
+};
+let scopeSignature='';
+function drawGuestScope(){
+  const d=openEvent.data;if(!d?.guest||!isMain())return;
+  const candidates=users.filter(u=>u.role==='sub'&&u.halls.includes(openEvent.hid));
+  const sig=JSON.stringify([openEvent.eid,d.guestAccess,d.guestLeader,d.guestAccessConfigured,candidates.map(u=>u.email)]);
+  if(sig===scopeSignature)return;scopeSignature=sig;
+  $('guestScopeRows').innerHTML='<label>Quản lý chính<select id="guestLeader"><option value="">Không chọn</option>'+candidates.map(u=>`<option value="${esc(u.email)}" ${d.guestLeader===u.email?'selected':''}>${esc(u.name||u.email)}</option>`).join('')+'</select></label>'+candidates.map(u=>`<label>${esc(u.name||u.email)} · dãy phụ trách<input data-scope="${esc(u.email)}" placeholder="VD: 1,2,3" value="${esc([...new Set((d.guestAccess?.[u.email]||[]).map(k=>Number(k.split('_')[0])+1))].join(','))}"></label>`).join('')+'<p class="hint">Lưu phân quyền sẽ giới hạn admin phụ chưa được giao dãy ở chế độ chỉ xem đếm khách.</p>';
+};
+$('guestScopeSave').onclick=async()=>{
+  if(!isMain())return;
+  const d=openEvent.data,access={},leader=$('guestLeader')?.value||'',taken=new Set();
+  try{
+    for(const el of $('guestScopeRows').querySelectorAll('[data-scope]')){
+      const rows=el.value.trim()?el.value.split(',').map(s=>Number(s.trim())):[];
+      if(rows.some(i=>!Number.isInteger(i)||i<1||i>d.guest.n.length))throw Error('Dãy không hợp lệ.');
+      if(el.dataset.scope!==leader)for(const i of rows){if(taken.has(i))throw Error('Một dãy chỉ giao một quản lý.');taken.add(i);}
+      access[el.dataset.scope]=WPGuest.keys(d.guest).filter(k=>rows.includes(Number(k.split('_')[0])+1));
+    }
+    await countTransaction(latest=>{requireCountDoc(latest);if(latest.guestRevision!==d.guestRevision)throw Error('VERSION_CONFLICT: Vui lòng tải lại trước khi phân quyền.');return {guestAccessConfigured:true,guestAccess:access,guestLeader:leader,guestRevision:latest.guestRevision+1,guestLastCell:''};});toast('Đã lưu phân quyền theo dãy.');
+  }catch(e){fail(e);}
+};
+
+window.staffCanEdit=()=>canEditPlan()&&!swaps;
+
+addEventListener('beforeunload',e=>{if(guestDrafts.size){e.preventDefault();e.returnValue='';}});

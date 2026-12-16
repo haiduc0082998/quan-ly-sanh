@@ -38,13 +38,92 @@ service cloud.firestore {
       allow delete: if isMain();
     }
 
+    function kitchen() {
+      return signedIn() && exists(myPath()) && get(myPath()).data.role == 'kitchen';
+    }
+    function staffHall(hallId) { return canHall(hallId) && !kitchen(); }
+    function planPermission(d) {
+      return isMain() || !d.get('guestAccessConfigured', false) || d.get('guestLeader','') == email();
+    }
+    function countPermission(d,key) {
+      return isMain() || !d.get('guestAccessConfigured',false) || d.get('guestLeader','') == email()
+        || key in d.get('guestAccess',{}).get(email(),[]);
+    }
+    function versionNext(a,b) {
+      return b.guestRevision is int && b.guestRevision == a.get('guestRevision',0)+1;
+    }
+    function validNumber(n) { return n == null || (n is int && n >= 0 && n <= 999); }
+    function validCell(t) {
+      return t.keys().hasOnly(['m','c','dp','v']) && validNumber(t.m) && validNumber(t.c)
+        && t.dp is bool && t.v is int;
+    }
+    function singleTable(a,b) {
+      let key = b.guestLastCell;
+      let old = a.guest.t[key];
+      let next = b.guest.t[key];
+      return !a.guestLocked && key in a.guestKeys && countPermission(a,key)
+        && b.diff(a).affectedKeys().hasOnly(['guest','guestRevision','guestLastCell','updatedAt','updatedBy'])
+        && b.guest.diff(a.guest).affectedKeys().hasOnly(['t'])
+        && b.guest.t.diff(a.guest.t).affectedKeys().hasOnly([key])
+        && validCell(next) && next.v == old.v+1
+        && (!old.dp || !next.dp || (next.m == old.m && next.c == old.c));
+    }
+    function mainControl(a,b) {
+      let changed = b.diff(a).affectedKeys();
+      return isMain() && b.guestLastCell == '' && (
+        // Activate the existing legacy layout. Never modify f or plan during activation.
+        (!('guestRevision' in a) && b.guestRevision == 1 && !b.guestLocked
+          && changed.hasOnly(['guest','guestKeys','guestRevision','guestLocked','guestLastCell','guestAccessConfigured','guestAccess','guestLeader','updatedAt','updatedBy']))
+        || ('guestRevision' in a && (
+          // Kitchen map only, while unlocked.
+          (!a.guestLocked && changed.hasOnly(['guest','guestRevision','guestLastCell','updatedAt','updatedBy'])
+            && b.guest.diff(a.guest).affectedKeys().hasOnly(['k']))
+          // Lock/unlock: no change to counts.
+          || (changed.hasOnly(['guestLocked','guestLockedBy','guestRevision','guestLastCell','updatedAt','updatedBy'])
+            && b.guestLocked is bool && b.guestLocked != a.guestLocked)
+          // Change access only; the lock and guest counts are preserved.
+          || changed.hasOnly(['guestAccessConfigured','guestAccess','guestLeader','guestRevision','guestLastCell','updatedAt','updatedBy'])
+        ))
+      );
+    }
+    function safePlanEdit(a,b) {
+      return planPermission(a)
+        && b.diff(a).affectedKeys().hasOnly(['f','plan','updatedAt','updatedBy'])
+        && (!('guestRevision' in a) || !b.f.diff(a.f).affectedKeys().hasAny(['layout','reserve','event','date','time']));
+    }
+    function summaryMatches(hallId,eventId,b) {
+      let p = /databases/$(database)/documents/halls/$(hallId)/kitchenEvents/$(eventId);
+      return getAfter(p).data.revision == b.guestRevision && getAfter(p).data.locked == b.guestLocked
+        && getAfter(p).data.f.event == b.f.event && getAfter(p).data.f.date == b.f.date && getAfter(p).data.f.time == b.f.time;
+    }
     match /halls/{hallId} {
       allow get: if canHall(hallId);
       allow list: if isMain();
       allow create, update, delete: if isMain();
 
       match /events/{eventId} {
-        allow read, write: if canHall(hallId);
+        allow read: if staffHall(hallId);
+        allow create: if staffHall(hallId) && request.resource.data.keys().hasOnly(['f','plan','guest','createdAt','updatedAt','updatedBy']) && request.resource.data.guest == null;
+        allow delete: if isMain();
+        allow update: if staffHall(hallId) && (
+          safePlanEdit(resource.data,request.resource.data)
+          || (versionNext(resource.data,request.resource.data)
+            && (mainControl(resource.data,request.resource.data)
+               || (('guestRevision' in resource.data) && singleTable(resource.data,request.resource.data)))
+            && summaryMatches(hallId,eventId,request.resource.data))
+        );
+      }
+      // Bếp không đọc events (danh sách nhân sự); chỉ đọc bản tổng hợp riêng.
+      match /kitchenEvents/{eventId} {
+        allow read: if canHall(hallId);
+        allow delete: if isMain();
+        allow create,update: if staffHall(hallId)
+          && request.resource.data.keys().hasOnly(['f','guest','revision','locked','updatedAt'])
+          && request.resource.data.f.keys().hasOnly(['event','date','time'])
+          && request.resource.data.revision == getAfter(/databases/$(database)/documents/halls/$(hallId)/events/$(eventId)).data.guestRevision
+          && request.resource.data.guest == getAfter(/databases/$(database)/documents/halls/$(hallId)/events/$(eventId)).data.guest
+          && request.resource.data.locked == getAfter(/databases/$(database)/documents/halls/$(hallId)/events/$(eventId)).data.guestLocked
+          && request.resource.data.revision == get(/databases/$(database)/documents/halls/$(hallId)/events/$(eventId)).data.get('guestRevision',0)+1;
       }
     }
   }
