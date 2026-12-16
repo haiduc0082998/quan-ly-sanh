@@ -976,3 +976,19 @@ dialog .fields {
  .door-cell,.door-task{padding:2px 4px!important;min-height:5mm!important;font-size:7px!important}
  .door-print-name{display:inline!important;font-size:7px!important;text-align:center}
 }
+
+/* Two temporary door staff directly under each runner group. */
+.hall.aligned{grid-template-rows:repeat(5,max-content)}
+.hall.aligned>.door-hall-card{grid-row:4!important;display:flex;flex-direction:column;gap:4px;text-align:center;min-width:0;background:#edf2f7}
+.hall.aligned>.door-hall-card b{font-size:12px}
+.hall.aligned>.door-hall-card small{font-size:10px;color:#64748b}
+.hall.aligned>.door-hall-card .person{margin:1px 0}
+.hall.aligned>.sideextras{grid-row:5!important}
+@media print{
+ .hall.aligned{grid-template-rows:repeat(5,max-content)!important}
+ .hall.aligned>.door-hall-card{grid-row:4!important;padding:3px!important;gap:1px!important}
+ .hall.aligned>.door-hall-card b{font-size:7px!important}
+ .hall.aligned>.door-hall-card small{font-size:6px!important}
+ .hall.aligned>.sideextras{grid-row:5!important}
+ .door-positions{display:none!important}
+}
