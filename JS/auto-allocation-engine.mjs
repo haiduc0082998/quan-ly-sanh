@@ -30,7 +30,6 @@ export function makeSlots(event,rules=DEFAULT_RULES){
   return out;
 }
 const rank={FULL:0,'5H':1,A:2,B:3,C:4};
-const key=(s)=>String(s.name||'').localeCompare(String(s.name||''),'vi');
 function sortCandidates(a,b,role,history,rules){
   const priority=s=>{
     if(role==='Đón khách'&&rules.preferBForGreeting)return s.grade==='B'?0:skilled(s,rules)?1:2;
@@ -96,7 +95,7 @@ export function allocate({event,staff=[],attendance=[],previous=[],history=[],bu
     }else slot.reason=slot.requiredSkilled?`Thiếu 1 ${slot.requiredGender==='Nam'?'nam':'nữ'} cứng`:
       slot.requiredGender==='Nữ'?'Thiếu 1 nữ':'Thiếu 1 người';
   }
-  const missing=slots.filter(s=>!s.employeeId).length;
+  // Locked assignments may contain conflicts: preserve them, but surface the problem.\n  const owners=new Map();\n  for(const slot of slots.filter(x=>x.employeeId)){\n    const list=owners.get(slot.employeeId)||[];list.push(slot);owners.set(slot.employeeId,list);\n  }\n  for(const assignments of owners.values())if(assignments.length>1){\n    const door=assignments.filter(x=>['Làm lễ','Lên món','Đón khách'].includes(x.role));\n    const drink=assignments.filter(x=>x.role==='Rượu nước');\n    const allowed=rules.doorMayServeDrinks&&assignments.length===2&&door.length===1&&drink.length===1;\n    if(!allowed)for(const slot of assignments)slot.warning='Trùng nhân viên trong cùng tiệc';\n  }\n  const missing=slots.filter(s=>!s.employeeId).length;
   return {slots,missing,warnings:[...warnings,...slots.filter(s=>s.warning).map(s=>({slotId:s.id,message:s.warning}))],counts:countSlots(event.tables,event.rows,event.menu,event.drinks)};
 }
 export function swap(slots,aId,bId,staff,rules=DEFAULT_RULES){
