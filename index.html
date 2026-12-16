@@ -59,7 +59,7 @@
 
   <section id="vEvent" hidden>
     <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" id="btnDelEvent">Xóa tiệc</button></div>
-    <nav class="tabs"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button></nav>
+    <nav class="tabs"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabKitchen" aria-pressed="false" onclick="kitchenTab()">Dashboard bếp F2 / F3</button></nav>
 
     <div id="staffTab">
       <section class="panel controls"><h2>Thông tin sự kiện</h2><div class="fields">
@@ -88,17 +88,18 @@
         <label>Trưởng nhóm (mỗi dòng một tên)<textarea id="leaders" class="short"></textarea></label>
         <details><summary>Định dạng 4 cột cũ (Tên; Nam/Nữ; Loại; Hạng)</summary><textarea id="staff"></textarea></details>
         <div class="row"><button onclick="generate()">Xếp sơ đồ</button><button class="secondary" id="btnDemo">Nạp dữ liệu mẫu</button></div></section>
-      <section class="panel" id="output"><h2 class="controls">Sơ đồ phân bổ</h2><div id="result"></div></section>
+      <section class="panel" id="output"><h2 class="controls">Sơ đồ phân bổ</h2><p id="planStale" class="notice" hidden>Thông tin nhân sự hoặc layout đã thay đổi. Xếp lại trước khi sử dụng sơ đồ.</p><div id="result"></div></section>
       <div class="actions"><button onclick="window.print()">In / Lưu PDF A3</button><button onclick="exportCSV()">Xuất CSV cho Excel</button><button class="secondary" onclick="clearSelection()">Bỏ chọn vị trí</button>
         <p class="hint">Đổi vị trí: kéo tên thả lên tên khác, hoặc bấm lần lượt hai tên. Cụm bàn đi theo nhân sự. Kiểm tra lại cảnh báo sau khi đổi.</p></div>
     </div>
 
     <section id="guestTab" class="panel" hidden>
-      <div class="actions"><button onclick="guestInit()">Cập nhật layout từ sự kiện</button><button onclick="guestCSV()">Xuất CSV</button><button onclick="window.print()">In / PDF</button></div>
-      <p id="guestStale" class="notice" hidden>Layout sự kiện đã khác với sơ đồ đếm khách. Bấm “Cập nhật layout từ sự kiện” để dùng layout mới.</p>
-      <h2 id="guestTitle"></h2><div id="guestKitchen" class="fields"></div><div id="guestTotals" class="summary"></div><div id="guestGrid"></div>
+      <div class="actions"><button id="guestInitButton" onclick="guestInit()">Thiết lập đếm khách</button><button id="guestConfirm" hidden>Chốt số khách</button><button id="guestReopen" hidden>Mở lại số khách</button><button onclick="guestCSV()">Xuất CSV</button><button onclick="window.print()">In / PDF</button></div>
+      <p id="guestStale" class="notice" hidden>Layout hiện tại khác sơ đồ đếm khách. Tạm khóa nhập để bảo toàn dữ liệu; liên hệ admin chính.</p>
+      <p id="guestState" class="notice" role="status"></p><div id="guestScope" class="controls" hidden><details><summary>Phân quyền đếm khách theo dãy</summary><p class="hint">Chỉ admin chính thiết lập. Mỗi admin phụ được giao các dãy trong tiệc; quản lý chính được đếm toàn bộ. Tất cả quyền sảnh hiện có vẫn giữ nguyên.</p><div id="guestScopeRows"></div><button id="guestScopeSave">Lưu phân quyền đếm</button></details></div><h2 id="guestTitle"></h2><div id="guestKitchen" class="fields"></div><div id="guestTotals" class="summary"></div><div id="guestGrid"></div>
       <p class="hint">Ô trống: chưa đếm. Nhập 0 nếu không có khách. DP: bàn dự phòng chưa mở, không tính tổng.</p>
     </section>
+    <section id="kitchenTab" class="panel" hidden><div class="head"><div><h2>Dashboard bếp</h2><p id="kitchenTitle" class="hint"></p></div><button onclick="window.print()">In / PDF</button></div><div id="kitchenData" aria-live="polite"></div></section>
   </section>
 </main>
 
@@ -129,7 +130,9 @@
 <div id="toast" role="status" hidden></div>
 
 <script src="JS/phan-bo.js"></script>
+<script src="JS/guest-core.js"></script>
 <script src="JS/dem-khach.js"></script>
 <script type="module" src="JS/app.js"></script>
 </body>
 </html>
+
