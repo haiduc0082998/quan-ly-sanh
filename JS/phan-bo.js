@@ -702,29 +702,30 @@ function fillDoorPositions(){
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
  const defs=doorDefinitions(model);
- // Restore old exclusive allocations from previous algorithm before changing to time-shared duties.
- for(const prev of old.values()){
-  if(prev.p&&!prev.kiêm&&!model.slots.some(x=>x.p?.name===prev.p.name)&&!model.unused.some(x=>x.name===prev.p.name))
-   model.unused.push(prev.p);
- }
- model.warnings=model.warnings.filter(w=>!w.startsWith('Đã chuyển ')&&!w.startsWith('Điều chuyển '));
- model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:true}));
- const pool=[...model.slots.filter(x=>x.p).map(x=>x.p),...model.unused];
+ // Door assignments are temporary, secondary duties. They never consume staff from primary slots.
+ model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:d.role!=='drink'}));
+ const primary=model.slots.filter(x=>x.p).map(x=>x.p);
+ const available=[...primary,...model.unused];
  const usedByRole=new Map();
  for(const s of model.doorSlots)if(s.p){
   if(!usedByRole.has(s.role))usedByRole.set(s.role,new Set());
   usedByRole.get(s.role).add(s.p.name);
  }
  const order={ceremony:0,fooddoor:1,greeting:2,drink:3};
- const queue=model.doorSlots.filter(s=>!s.locked&&!s.p).sort((a,b)=>order[a.role]-order[b.role]);
- for(const s of queue){
+ for(const s of model.doorSlots.filter(x=>!x.locked&&!x.p).sort((a,b)=>order[a.role]-order[b.role])){
   const used=usedByRole.get(s.role)||new Set();
-  const eligible=pool.filter(p=>doorEligible(p,s.role)&&!used.has(p.name));
-  // Prefer available staff, then existing table staff. No original assignment is removed.
-  eligible.sort((a,b)=>Number(model.slots.some(x=>x.p?.name===a.name))-Number(model.slots.some(x=>x.p?.name===b.name)));
+  const eligible=available.filter(p=>doorEligible(p,s.role)&&!used.has(p.name));
+  // Reuse an assigned worker for the ceremony, without vacating the table, runner or bar.
+  // Prefer unused personnel for drink duty, which can last through service.
+  eligible.sort((a,b)=>{
+   const assigned=p=>primary.some(x=>x.name===p.name);
+   return s.role==='drink'?Number(assigned(a))-Number(assigned(b)):Number(!assigned(a))-Number(!assigned(b));
+  });
   const person=eligible[0];
-  if(person){s.p=person;s.kiêm=true;used.add(person.name);usedByRole.set(s.role,used);}
+  if(person){s.p=person;s.kiêm=s.role!=='drink';used.add(person.name);usedByRole.set(s.role,used);}
  }
+ // Remove warnings from legacy destructive door allocation; preserve actual primary-slot shortages.
+ model.warnings=model.warnings.filter(w=>!w.startsWith('Đã chuyển ')&&!w.startsWith('Điều chuyển '));
  model.edited=true;render();window.onPlan?.();
  document.querySelector('#result .door-positions')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -736,7 +737,7 @@ function assignDoor(key,value){
  if(value&&model.doorSlots.some(x=>x!==s&&x.role===s.role&&x.p?.name===value))
   return alert('Nhân viên đã có nhiệm vụ cùng loại ở vị trí khác.');
  s.p=value?person:null;
- s.kiêm=true;s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
+ s.kiêm=s.role!=='drink';s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
 }
 function toggleDoorLock(key){
  const s=model?.doorSlots?.find(x=>x.key===key);if(!s)return;
