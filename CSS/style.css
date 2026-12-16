@@ -919,3 +919,18 @@ dialog .fields {
 .beverage-in-lead b{font-size:13px;color:#183b2c}
 .beverage-in-lead .person{display:block;background:#fff;border:1px solid #b9c8d0;border-radius:6px;padding:8px;overflow-wrap:anywhere}
 .beverage-in-lead .person.missing{background:#fff0f0;color:#9c1f1f}
+
+/* Stable hall rows: tables, beverage+lead, runners, support stations. */
+.hall.aligned{grid-template-rows:max-content max-content max-content max-content;align-items:start;row-gap:12px}
+.hall.aligned>.lane{grid-row:1;min-width:0}
+.hall.aligned>.leader-with-drink{grid-row:2;align-self:stretch}
+.hall.aligned>.slot.alignedslot[style*="grid-row:3"]{grid-row:3!important;align-self:stretch;position:relative;z-index:1}
+.hall.aligned>.sideextras{grid-row:4!important;align-self:start;min-width:0;position:relative;z-index:0;flex-wrap:wrap}
+.hall.aligned>.sideextras>.slot{flex:1 1 120px;min-width:120px;box-sizing:border-box}
+.door-table{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,1.25fr) minmax(0,1fr);gap:1px;background:#b9c7d3;border:1px solid #b9c7d3;margin-top:12px}
+.door-table-heading{background:#17334b;color:white;text-align:center;padding:10px;font-weight:700}
+.door-cell,.door-task{background:#fff;padding:10px;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px}
+.door-task{color:#a52135;font-weight:700;text-align:center}
+.door-cell select{min-width:0;width:100%;font-size:13px}
+.door-cell button{flex:0 0 auto;padding:6px}
+@media(max-width:650px){.door-table{grid-template-columns:minmax(0,1fr) minmax(100px,1fr) minmax(0,1fr)}.door-cell{padding:4px;flex-wrap:wrap}.door-cell select{font-size:12px}.door-task{font-size:11px;padding:5px}.door-cell button{font-size:12px}}
