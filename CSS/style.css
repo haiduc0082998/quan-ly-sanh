@@ -1052,3 +1052,13 @@ dialog .fields {
  .door-duty>b,.door-duty-names .person{font-size:6px!important;padding:1px!important}
  .hall.aligned>.sideextras{grid-row:4!important}
 }
+
+/* Layout v9: outside-edge equipment aligned with runner, ceremony row strictly last. */
+.hall.aligned>.edge-equipment{grid-row:3!important;align-self:start!important;z-index:1;gap:5px!important}
+.hall.aligned>.edge-equipment>.slot{display:block!important;width:100%!important;min-width:0!important}
+.hall.aligned>.door-summary-card{grid-row:5!important;position:relative;z-index:0}
+.hall.aligned>.sideextras{grid-row:4!important}
+@media print{
+ .hall.aligned>.edge-equipment{grid-row:3!important;gap:1px!important}
+ .hall.aligned>.door-summary-card{grid-row:5!important}
+}
