@@ -72,13 +72,21 @@ $('reopen').onclick=()=>{if(!confirm('Mở chốt bảng phân công?'))return;f
 $('reset').onclick=()=>{if(!confirm('Xóa bản phân công đang lưu trên thiết bị?'))return;result=null;finalized=false;sessionStorage.removeItem('wp-auto-draft');$('board').replaceChildren();$('summary').textContent='Bảng phân bổ';$('notice').textContent='Đã xóa bản nháp';render()};
 $('export').onclick=()=>{
  if(!result)return;
- const lines=['Vị trí,Bên,Nhóm,Nhân viên,Hạng,Trạng thái'];
  const {staff}=readStaff();
- for(const s of result.slots){const person=staff.find(x=>x.id===s.employeeId);
-  lines.push([s.role,s.side||'',s.group||'',person?.name||'',person?.grade||'',s.reason||s.warning||''].map(x=>'"'+String(x).replaceAll('"','""')+'"').join(','));}
- const blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
- const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='phan-bo-nhan-su.csv';a.click();URL.revokeObjectURL(url);
- $('notice').textContent='Đã xuất CSV. Xuất ảnh sẽ được bổ sung khi kết nối bảng chính.';
+ const rows=result.slots.map(s=>{const p=staff.find(x=>x.id===s.employeeId);return [s.role+(s.side?' · '+s.side:''),s.group||'—',(p?.name||'CHƯA PHÂN BỔ')+(p?' - '+p.grade:''),s.warning||s.reason||(s.secondary?'Kiêm':'')];});
+ const width=1150,rowHeight=40,height=132+rows.length*rowHeight;
+ const xmlEscape=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));
+ const label=(v,x,y,size=16,color='#17334b')=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+color+'" font-family="Arial,sans-serif">'+xmlEscape(v)+'</text>';
+ let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><rect width="100%" height="100%" fill="white"/>';
+ svg+=label('WP SMART F&B — BẢNG PHÂN BỔ NHÂN SỰ',24,40,26)+label(event().name+' · '+event().date+' · '+event().menu,24,72,17);
+ svg+='<rect x="16" y="92" width="1118" height="36" fill="#17334b"/>';
+ for(const [v,x] of [['Vị trí',26],['Bàn / dãy',250],['Nhân viên',500],['Ghi chú',850]])svg+=label(v,x,116,15,'#ffffff');
+ rows.forEach((row,i)=>{const y=132+i*rowHeight;if(i%2===0)svg+='<rect x="16" y="'+y+'" width="1118" height="'+rowHeight+'" fill="#edf2f6"/>';
+ row.forEach((v,j)=>svg+=label(v,[26,250,500,850][j],y+25,14,j===3&&v?'#b42318':'#17334b'));});
+ svg+='</svg>';
+ const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='bang-phan-bo-'+event().date+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ $('notice').textContent='Đã xuất bảng phân công dạng ảnh SVG.';
 };
 for(const id of ['tables','rows','menu','drinks'])$(id).addEventListener('change',()=>{refreshCounts();if(result&&!finalized){$('notice').textContent='Thông tin tiệc thay đổi. Bấm Tự động phân bổ để cập nhật.'}});
 try{const saved=JSON.parse(sessionStorage.getItem('wp-auto-draft')||'null');if(saved){result=saved.result;finalized=saved.finalized;for(const [k,v] of Object.entries(saved.event||{}))if($(k))$(k).type==='checkbox'?$(k).checked=v:$(k).value=v;}}catch{}
