@@ -656,7 +656,7 @@ function render() {
     if(!lanes.length)continue;
     const role=side===0?'greeting':'ceremony';
     const crew=(m.doorSlots||[]).filter(d=>d.role===role);
-    const names=crew.map(d=>'<span class="person '+(d.p?'':'missing')+'">'+esc(d.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NV')+'</span>').join('');
+    const names=crew.map(d=>'<div class="door-direct-edit">'+doorStaffSelector(d,m)+'</div>').join('');
     const title=side===0?'NHÂN SỰ ĐÓN KHÁCH':'NHÂN SỰ MỞ CỬA LÀM LỄ';
     html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:5"><b>'+title+'</b><div class="door-crew-list">'+names+'</div></div>';
   }
@@ -739,23 +739,33 @@ function fillDoorPositions(){
 }
 function assignDoor(key,value){
  if(!model)return;
- const s=model.doorSlots?.find(x=>x.key===key);if(!s||s.locked)return;
- const person=[...model.unused,...model.slots.filter(x=>x.p).map(x=>x.p)].find(p=>p.name===value);
- if(value&&(!person||!doorEligible(person,s.role,model)|| (s.role==='greeting'&&((Number(s.key.split('-').at(-1))<=2)!==(person.level!=='C')))))return alert('Không đúng điều kiện vị trí.');
- if(value&&model.doorSlots.some(x=>x!==s&&x.role===s.role&&x.p?.name===value))
-  return alert('Nhân viên đã có nhiệm vụ cùng loại ở vị trí khác.');
- s.p=value?person:null;
- s.kiêm=s.role!=='drink';s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
+ const slot=model.doorSlots?.find(x=>x.key===key);
+ if(!slot)return;
+ const pool=[...model.unused,...model.slots.filter(x=>x.p).map(x=>x.p)];
+ const person=pool.find(p=>p.name===value);
+ const valid=p=>doorEligible(p,slot.role,model)&&(slot.role!=='greeting'||((Number(slot.key.split('-').at(-1))<=2)===(p.level!=='C')));
+ if(value&&(!person||!valid(person)))return alert('Không đúng giới tính, hạng hoặc vị trí đang phụ trách băng chuyền/lau mâm.');
+ const other=model.doorSlots.find(x=>x!==slot&&x.p?.name===value);
+ if(other){
+   if(!slot.p||!valid(slot.p)||!doorEligible(slot.p,other.role,model)||
+      (other.role==='greeting'&&((Number(other.key.split('-').at(-1))<=2)!==(slot.p.level!=='C'))))
+     return alert('Nhân viên đã có nhiệm vụ cửa khác. Hãy chọn người chưa được phân công hoặc đổi vị trí phù hợp.');
+   other.p=slot.p;other.locked=true;
+ }
+ slot.p=value?person:null;
+ slot.kiêm=slot.role!=='drink';slot.locked=!!slot.p;
+ model.edited=true;render();window.onPlan?.();
 }
 function toggleDoorLock(key){
  const s=model?.doorSlots?.find(x=>x.key===key);if(!s)return;
  s.locked=!s.locked;model.edited=true;render();window.onPlan?.();
 }
+function doorStaffSelector(s,m){
+ const people=[...new Map([...m.slots.filter(x=>x.p).map(x=>x.p),...m.unused].filter(p=>doorEligible(p,s.role,m)).filter(p=>s.role!=='greeting'||((Number(s.key.split('-').at(-1))<=2)===(p.level!=='C'))).map(p=>[p.name,p])).values()];
+ const opts=people.map(p=>'<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>').join('');
+ return '<select class="door-staff-select" aria-label="'+esc(s.label)+'" onchange="assignDoor(\''+s.key+'\',this.value)"><option value="">— CHỌN NHÂN SỰ —</option>'+opts+'</select>';
+}
 function renderDoorPositions(m){
  const slots=(m.doorSlots||[]).filter(s=>s.role!=='drink');
- const rows=slots.map(s=>{
-  const available=[...new Map([...m.slots.filter(x=>x.p).map(x=>x.p),...m.unused].filter(p=>doorEligible(p,s.role,m)).map(p=>[p.name,p])).values()];
-  return '<div class="door-edit-row"><b>'+esc(s.label)+'</b><select '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>'+available.map(p=>'<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>').join('')+'</select><button onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
- }).join('');
- return '<section class="door-positions"><div class="door-head"><h3>CHỈNH SỬA NHÂN SỰ KIÊM NHIỆM</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP</button></div><div class="door-edit-grid">'+rows+'</div></section>';
+ return '<section class="door-positions"><div class="door-head"><h3>THAY ĐỔI NHÂN SỰ KIÊM NHIỆM</h3><button type="button" onclick="fillDoorPositions()">XẾP LẠI (GIỮ TÊN ĐÃ CHỐT)</button></div><div class="door-edit-grid">'+slots.map(s=>'<div class="door-edit-row"><b>'+esc(s.label)+'</b>'+doorStaffSelector(s,m)+'</div>').join('')+'</div></section>';
 }
