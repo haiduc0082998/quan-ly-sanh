@@ -886,3 +886,15 @@ dialog .fields {
 .fields {
   align-items: end;
 }
+
+/* Share có 2 nhân viên mỗi bàn nên ô bàn cao hơn */
+.hall.aligned.share .table {
+  height: auto;
+  min-height: 108px;
+}
+.hall.aligned.share .table .person {
+  font-size: 11px;
+}
+.lack {
+  color: #a3162b;
+}

@@ -250,41 +250,34 @@ function generate() {
       if (share && side === 1) cells = [...local].reverse().flatMap((l, i) => (i % 2 ? [...l.cells].reverse() : l.cells));
       let specs = [];
       if (share) {
-        let left = t,
-          n = count;
-        // Start with the maximum feasible number of fully staffed three-table groups.
-        let pairs = Math.max(0, Math.min(Math.floor(t / 3), Math.floor(n / 2), 2 * n - t));
-        while (pairs > 0 && t - 3 * pairs < n - 2 * pairs) pairs--;
-        let rest = t - 3 * pairs,
-          singles = n - 2 * pairs;
-        for (let i = 0; i < singles; i++) {
-          let size = Math.min(3, Math.max(1, Math.ceil(rest / (singles - i))));
-          specs.push([size, 1]);
-          rest -= size;
-        }
-        while (rest > 0) {
-          let size = Math.min(3, rest);
-          specs.unshift([size, 0]);
-          rest -= size;
-        }
-        for (let i = 0; i < pairs; i++) specs.push([3, 2]);
+        // Share: luôn 2 nhân viên / 3 bàn, bàn lẻ còn lại 1 nhân viên / bàn.
+        // Thiếu người thì mỗi cụm có 1 người trước rồi mới thêm người thứ hai; chỗ trống hiện là thiếu.
+        for (let i = 0; i < t % 3; i++) specs.push([1, 1, 0]);
+        for (let i = 0; i < Math.floor(t / 3); i++) specs.push([3, 2, 0]);
+        let n = count;
+        for (let round = 1; round <= 2; round++)
+          for (let i = specs.length - 1; i >= 0 && n > 0; i--)
+            if (specs[i][1] >= round) {
+              specs[i][2]++;
+              n--;
+            }
       } else {
         let left = t,
           n = count;
         while (left > 0) {
           let size = n ? Math.min(2, Math.max(1, Math.ceil(left / n))) : Math.min(2, left);
-          specs.push([size, n > 0 ? 1 : 0]);
+          specs.push([size, 1, n > 0 ? 1 : 0]);
           left -= size;
           n = Math.max(0, n - 1);
         }
       }
       let idx = 0;
-      for (let [size, staffCount] of specs) {
+      for (let [size, places, staffCount] of specs) {
         let chunk = cells.slice(idx, idx + size);
         if (!chunk.length) continue;
         let group = { cells: chunk, ids: [] };
-        for (let k = 0; k < Math.max(1, staffCount); k++) {
-          let p = staffCount ? (size === 3 ? pick(pool, (p) => p.old) : groups.length % 2 === 0 ? take(pool) : pool.pop()) : null;
+        for (let k = 0; k < places; k++) {
+          let p = k < staffCount ? (size === 3 ? pick(pool, (p) => p.old) : groups.length % 2 === 0 ? take(pool) : pool.pop()) : null;
           let id = slot(chunk.map((c) => c.label).join(', '), 'service', p, { side, load: chunk.length, group: groups.length });
           group.ids.push(id);
         }
@@ -304,7 +297,7 @@ function generate() {
       if (share) {
         let side = slots[g.ids[0]].side;
         let inner = side === 0 ? sides[0].length : sides[0].length + 1;
-        let strength = g.ids.length === 2 ? 2 : slots[g.ids[0]].p ? 1 : 0;
+        let strength = g.ids.filter((id) => slots[id].p).length;
         for (let c of g.cells) {
           let lane = Number(c.label.match(/^D(\d+)/)[1]);
           v += strength * Math.abs(lane - inner) * 12;
@@ -593,7 +586,7 @@ function render() {
       if (!s.p.old && !s.p.fresh && s.kind !== 'leader') w.push('Chưa rõ cũ/mới: ' + s.p.name);
       if (s.kind === 'bar' && (s.fresh ? !s.p.fresh : !s.p.old)) w.push('Bar chưa đúng cơ cấu cũ/mới: ' + s.label);
       if (s.extra && !s.p.old) w.push('Chay cần nhân sự cứng: ' + s.label);
-      if (s.kind === 'service' && s.load === 3 && m.groups[s.group].ids.length === 1 && !s.p.old)
+      if (s.kind === 'service' && s.load === 3 && m.groups[s.group].ids.filter((i) => m.slots[i].p).length === 1 && !s.p.old)
         w.push('3 bàn giao nhân sự chưa cứng: ' + s.p.name);
     }
   }
@@ -613,7 +606,7 @@ function render() {
       );
     })
     .join(' | ');
-  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} tiêu chuẩn · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
+  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(65px,.75fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(65px,.75fr)">`;
   let left = m.lanes.filter((l) => l.side === 0).length,
     end = m.lanes.length + 3,
     col = (n) => n + 1 + (n > left ? 1 : 0);
