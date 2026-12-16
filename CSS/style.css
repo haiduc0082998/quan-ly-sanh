@@ -898,3 +898,16 @@ dialog .fields {
 .lack {
   color: #a3162b;
 }
+
+/* Cửa và phục vụ đồ uống trên sơ đồ chính */
+.door-positions{margin:18px 0;padding:16px;border:1px solid #cbd5df;background:#f8fafc;border-radius:12px}
+.door-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.door-head h3{margin:0;font-size:18px}
+.door-grid{display:grid;grid-template-columns:repeat(4,minmax(170px,1fr));gap:10px;margin-top:12px}
+.door-card{min-width:0;background:#e4f0e4;border:1px solid #bfd1c0;border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.door-card b{font-size:13px}.door-card small{font-size:12px}.door-card select{min-width:0;max-width:100%;margin:0}
+.door-card button{align-self:flex-end;padding:5px 9px}
+.door-missing{background:#fff0ef;border-color:#d85858}.door-missing select{border-color:#d85858}
+.door-check{display:flex;align-items:center;gap:8px}.door-check input{width:auto;margin:0}
+@media(max-width:900px){.door-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.door-grid{grid-template-columns:1fr}.door-positions{padding:10px}}
