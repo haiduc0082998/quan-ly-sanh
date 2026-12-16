@@ -472,7 +472,7 @@ $('btnMore').onclick = () => {
 };
 $('btnAddEvent').onclick = () => {
   const h = halls.get(route.hid);
-  const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
+  const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', doorDrink: 'false', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
   for (const k in HALL_NUM) f[k] = String(h[k]);
   const ref = doc(collection(db, 'halls', h.id, 'events'));
   setDoc(ref, { f, plan: null, guest: null, createdAt: serverTimestamp(), ...stamp() }).catch(fail);
@@ -532,6 +532,7 @@ function applyEvent(s) {
     if (!first && dirty.has('f.' + k)) continue;
     const el = $(k);
     const v = String(d.f[k] ?? '');
+    if (el.type === 'checkbox') { el.checked = v === 'true'; continue; }
     if (el.value === v) continue;
     const at = document.activeElement === el && el.tagName === 'TEXTAREA' ? el.selectionStart : null;
     el.value = v;
@@ -591,8 +592,8 @@ addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => document.hidden && flush());
 
 for (const k of FIELDS)
-  $(k).addEventListener('input', () => {
-    queue('f.' + k, $(k).value);
+  $(k).addEventListener($(k).type === 'checkbox' ? 'change' : 'input', () => {
+    queue('f.' + k, $(k).type === 'checkbox' ? String($(k).checked) : $(k).value);
     if (['event', 'date', 'time', 'drink', 'duration'].includes(k) && model) render();
     if (['event', 'date', 'time', 'pax', 'layout'].includes(k)) guestUpdate();
     if (k === 'event') drawEventHead();
