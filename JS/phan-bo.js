@@ -464,8 +464,7 @@ function generate() {
       reserve: num('reserve'),
     };
     selected = null;
-    render();
-    window.onPlan?.();
+    fillDoorPositions();
   } catch (e) {
     alert(e.message);
   }
@@ -693,6 +692,7 @@ function doorDefinitions(m){
 }
 function fillDoorPositions(){
  if(!model)return;
+ model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
  const defs=doorDefinitions(model);
  model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:!!old.get(d.key)?.kiêm}));
