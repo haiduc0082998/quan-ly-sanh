@@ -193,7 +193,7 @@ function generate() {
         slot(
           label + ' ' + (i + 1),
           id,
-          id === 'special' ? pick(men, (p) => ['FULL', 'PT', 'PARTTIME', '5H'].includes(p.type)) : take(men),
+          id === 'special' ? pick(men, (p) => ['FULL', 'PT', 'PARTTIME', '5H'].includes(p.type)) : id === 'wash' ? (take(men,p=>p.level==='C') || take(men)) : take(men),
         );
     // Release Bar 3 male when support is short and women can cover table minimum.
     let tableMinimum = sides.reduce((a, b) => a + Math.ceil(b.reduce((x, y) => x + y, 0) / 2), 0);
@@ -651,18 +651,14 @@ function render() {
     const equipment=m.slots.filter(x=>['belt','wash'].includes(x.kind)&&Number(x.label.match(/\d+$/)?.[0])===sideIndex);
     if(equipment.length)html+='<div class="edge-equipment" style="grid-column:'+edge+';grid-row:3">'+equipment.map(x=>card([x],x.label)).join('')+'</div>';
   }
-  // The final row is reserved for opening doors and welcoming guests.
   for(let side=0;side<2;side++){
     const lanes=m.lanes.filter(l=>l.side===side);
     if(!lanes.length)continue;
-    const sideName=side===0?'TRÁI':'PHẢI';
-    const roles=[['ceremony','MỞ CỬA LÀM LỄ'],['fooddoor','MỞ CỬA LÊN MÓN'],['greeting','ĐÓN KHÁCH']];
-    const tasks=roles.map(([role,title])=>{
-      const found=(m.doorSlots||[]).filter(d=>d.side===sideName&&d.role===role);
-      const names=found.map(d=>'<span class="person '+(d.p?'':'missing')+'">'+esc(d.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NV')+'</span>').join('');
-      return '<div class="door-duty"><b>'+title+'</b><div class="door-duty-names">'+names+'</div></div>';
-    }).join('');
-    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:5"><b>NHÂN SỰ MỞ CỬA · ĐÓN KHÁCH · '+sideName+'</b><div class="door-summary-tasks">'+tasks+'</div></div>';
+    const role=side===0?'greeting':'ceremony';
+    const crew=(m.doorSlots||[]).filter(d=>d.role===role);
+    const names=crew.map(d=>'<span class="person '+(d.p?'':'missing')+'">'+esc(d.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NV')+'</span>').join('');
+    const title=side===0?'NHÂN SỰ ĐÓN KHÁCH':'NHÂN SỰ MỞ CỬA LÀM LỄ';
+    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:5"><b>'+title+'</b><div class="door-crew-list">'+names+'</div></div>';
   }
   for(let side=0;side<2;side++){
     const ls=m.lanes.filter(l=>l.side===side);
@@ -696,58 +692,46 @@ function exportCSV() {
 
 // Additional door and beverage assignments shown on the same hall plan.
 // Uses existing unused staff pool: staff already assigned to tables/runners cannot be reused.
-function doorEligible(p,role){
+function doorEligible(p,role,m=model){
  if(!p)return false;
- const skilled=['FULL','5H','A'].includes(p.level);
- if(role==='ceremony')return p.sex==='M'&&skilled;
- if(role==='fooddoor')return p.sex==='F'&&skilled;
- if(role==='greeting')return p.sex==='F'&&p.level!=='C';
+ if(role==='ceremony')return p.sex==='M'&&!(m?.slots||[]).some(x=>x.p?.name===p.name&&['belt','wash'].includes(x.kind));
+ if(role==='greeting')return p.sex==='F';
  return true;
 }
 function doorDefinitions(m){
  const defs=[];
- for(const side of ['TRÁI','PHẢI']){
-  defs.push({key:'ceremony-'+side,role:'ceremony',side,label:'MỞ CỬA LÀM LỄ'});
-  for(let i=1;i<=2;i++)defs.push({key:'greeting-'+side+'-'+i,role:'greeting',side,label:'ĐÓN KHÁCH '+i});
-  defs.push({key:'fooddoor-'+side,role:'fooddoor',side,label:'MỞ CỬA LÊN MÓN'});
- }
- if(m.drinkService){
-  const total=m.lanes.length;
-  for(let i=1;i<=total;i+=2)defs.push({key:'drink-'+i,role:'drink',side:'',label:'RÓT RƯỢU, NƯỚC D'+i+'–'+Math.min(total,i+1)});
- }
+ for(let i=1;i<=4;i++)defs.push({key:'greeting-TRÁI-'+i,role:'greeting',side:'TRÁI',label:'ĐÓN KHÁCH '+i});
+ for(let i=1;i<=2;i++)defs.push({key:'ceremony-PHẢI-'+i,role:'ceremony',side:'PHẢI',label:'MỞ CỬA LÀM LỄ '+i});
+ if(m.drinkService)for(let i=1;i<=m.lanes.length;i+=2)defs.push({key:'drink-'+i,role:'drink',side:'',label:'RÓT RƯỢU, NƯỚC D'+i+'–'+Math.min(m.lanes.length,i+1)});
  return defs;
 }
 function fillDoorPositions(){
  if(!model){alert('Bạn cần bấm XẾP SƠ ĐỒ trước khi xếp cửa / rót nước.');return;}
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
- const defs=doorDefinitions(model);
- // Door assignments are temporary, secondary duties. They never consume staff from primary slots.
- model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:d.role!=='drink'}));
- const primary=model.slots.filter(x=>x.p).map(x=>x.p);
- const available=[...primary,...model.unused];
- const usedByRole=new Map();
- for(const s of model.doorSlots)if(s.p){
-  if(!usedByRole.has(s.role))usedByRole.set(s.role,new Set());
-  usedByRole.get(s.role).add(s.p.name);
- }
- const order={ceremony:0,fooddoor:1,greeting:2,drink:3};
- for(const s of model.doorSlots.filter(x=>!x.locked&&!x.p).sort((a,b)=>order[a.role]-order[b.role])){
-  const used=usedByRole.get(s.role)||new Set();
-  const eligible=available.filter(p=>doorEligible(p,s.role)&&!used.has(p.name));
-  // Reuse an assigned worker for the ceremony, without vacating the table, runner or bar.
-  // Prefer unused personnel for drink duty, which can last through service.
-  eligible.sort((a,b)=>{
-   const assigned=p=>primary.some(x=>x.name===p.name);
-   return s.role==='drink'?Number(assigned(a))-Number(assigned(b)):Number(!assigned(a))-Number(!assigned(b));
+ const primary=model.slots.filter(s=>s.p).map(s=>s.p);
+ const pool=[...new Map([...primary,...model.unused].map(p=>[p.name,p])).values()];
+ const selected=new Set();
+ model.doorSlots=doorDefinitions(model).map(d=>{
+  const prev=old.get(d.key);
+  const valid=prev?.p&&doorEligible(prev.p,d.role,model)&&!selected.has(prev.p.name);
+  if(valid)selected.add(prev.p.name);
+  return {...d,p:valid?prev.p:null,locked:valid&&!!prev.locked,kiêm:d.role!=='drink'};
+ });
+ const hard=p=>p.level!=='C';
+ for(const d of model.doorSlots.filter(d=>!d.p)){
+  const assigned=model.doorSlots.filter(x=>x.role==='greeting'&&x.p);
+  const h=assigned.filter(x=>hard(x.p)).length,c=assigned.length-h;
+  const wantHard=d.role==='greeting'&&h<2&&(c>=2||h<=c);
+  const choices=pool.filter(p=>!selected.has(p.name)&&doorEligible(p,d.role,model));
+  choices.sort((a,b)=>{
+   const score=p=>(d.role==='greeting'&&hard(p)!==wantHard?100:0)+(d.role==='drink'?(primary.some(x=>x.name===p.name)?10:0):(primary.some(x=>x.name===p.name)?0:10))+p.rank;
+   return score(a)-score(b);
   });
-  const person=eligible[0];
-  if(person){s.p=person;s.kiêm=s.role!=='drink';used.add(person.name);usedByRole.set(s.role,used);}
+  if(choices[0]){d.p=choices[0];selected.add(d.p.name);}
  }
- // Remove warnings from legacy destructive door allocation; preserve actual primary-slot shortages.
  model.warnings=model.warnings.filter(w=>!w.startsWith('Đã chuyển ')&&!w.startsWith('Điều chuyển '));
  model.edited=true;render();window.onPlan?.();
- document.querySelector('#result .door-positions')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function assignDoor(key,value){
  if(!model)return;
@@ -765,27 +749,9 @@ function toggleDoorLock(key){
 }
 function renderDoorPositions(m){
  const slots=(m.doorSlots||[]).filter(s=>s.role!=='drink');
- const by=(role,side,n)=>slots.find(s=>s.role===role&&s.side===side&&(role!=='greeting'||s.key.endsWith('-'+n)));
- const choose=(s)=>{
-  if(!s)return '<span>—</span>';
-  const available=[...m.unused,...m.slots.filter(x=>x.p).map(x=>x.p)].filter(p=>doorEligible(p,s.role));
-  if(s.p)available.push(s.p);
-  const unique=new Map(available.map(p=>[p.name,p]));
-  let html='<div class="door-cell"><span class="door-print-name">'+esc(s.p?s.p.name+' – '+s.p.level:'—')+'</span><select aria-label="'+esc(s.label+' '+s.side)+'" '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>';
-  for(const p of unique.values())html+='<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>';
-  html+='</select><button type="button" aria-label="Khóa phân công" onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
-  return html;
- };
- const rows=[
-  ['MỞ CỬA LÊN MÓN','fooddoor',1],
-  ['ĐÓN KHÁCH ĐẦU GIỜ & TRONG LỄ','greeting',1],
-  ['ĐÓN KHÁCH BỔ SUNG','greeting',2],
-  ['MỞ CỬA LÀM LỄ','ceremony',1]
- ];
- let html='<section class="door-positions"><div class="door-head"><h3>NHÂN SỰ CỬA · KIÊM NHIỆM</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA</button></div><div class="door-table"><div class="door-table-heading">TRÁI</div><div class="door-table-heading">NHIỆM VỤ</div><div class="door-table-heading">PHẢI</div>';
- for(const [label,role,n] of rows){
-  html+=choose(by(role,'TRÁI',n))+'<div class="door-task">'+esc(label)+'</div>'+choose(by(role,'PHẢI',n));
- }
- html+='</div></section>';
- return html;
+ const rows=slots.map(s=>{
+  const available=[...new Map([...m.slots.filter(x=>x.p).map(x=>x.p),...m.unused].filter(p=>doorEligible(p,s.role,m)).map(p=>[p.name,p])).values()];
+  return '<div class="door-edit-row"><b>'+esc(s.label)+'</b><select '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)"><option value="">— CHƯA CÓ NV —</option>'+available.map(p=>'<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>').join('')+'</select><button onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
+ }).join('');
+ return '<section class="door-positions"><div class="door-head"><h3>CHỈNH SỬA NHÂN SỰ KIÊM NHIỆM</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP</button></div><div class="door-edit-grid">'+rows+'</div></section>';
 }
