@@ -648,7 +648,7 @@ function render() {
   for(let side=0;side<2;side++){
     const edge=side===0?1:end;
     const sideIndex=side+1;
-    const equipment=m.slots.filter(x=>['belt','wash'].includes(x.kind)&&Number(x.label.match(/\\d+$/)?.[0])===sideIndex);
+    const equipment=m.slots.filter(x=>['belt','wash'].includes(x.kind)&&Number(x.label.match(/\d+$/)?.[0])===sideIndex);
     if(equipment.length)html+='<div class="edge-equipment" style="grid-column:'+edge+';grid-row:3 / 5">'+equipment.map(x=>card([x],x.label)).join('')+'</div>';
   }
   // The final row is reserved for opening doors and welcoming guests.
@@ -666,7 +666,7 @@ function render() {
   }
   for(let side=0;side<2;side++){
     const ls=m.lanes.filter(l=>l.side===side);
-    const ss=m.slots.filter(x=>['special','care'].includes(x.kind)&&(Number(x.label.match(/\\d+$/)?.[0])-1)%2===side);
+    const ss=m.slots.filter(x=>['special','care'].includes(x.kind)&&(Number(x.label.match(/\d+$/)?.[0])-1)%2===side);
     if(ss.length)html+='<div class="sideextras" style="grid-column:'+col(ls[0].number)+' / '+(col(ls.at(-1).number)+1)+';grid-row:4">'+ss.map(x=>card([x],x.label)).join('')+'</div>';
   }
   html += '</div>';
