@@ -949,8 +949,8 @@ dialog .fields {
 @media print{
  html,body{width:287mm!important;min-width:0!important;margin:0!important;padding:0!important;background:white!important;color:#172e40!important}
  body{font-family:Arial,sans-serif!important;font-size:7px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
- header,.top,main>section:not(#vEvent),#vEvent> :not(#staffTab),#staffTab> :not(#result),.print-plan-button,.door-head button,.door-cell select,.door-cell button,.warning,.unused-panel,.hint,#result>.hint,.actions,.tabs,.notice,#toast{display:none!important}
- main,#vEvent,#staffTab,#result{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+ header,.top,main>section:not(#vEvent),#vEvent> :not(#staffTab),#staffTab> :not(#output),.print-plan-button,.door-head button,.door-cell select,.door-cell button,.warning,.unused-panel,.hint,.controls,#result>.hint,.actions,.tabs,.notice,#toast{display:none!important}
+ main,#vEvent,#staffTab,#output,#result{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;overflow:visible!important}
  #result>h2{font-size:13px!important;margin:0 0 2mm!important}
  #result>div[style*="text-align:center"]{font-size:8px!important;margin:0 0 2mm!important}
  #result>.summary{font-size:7px!important;padding:3px!important;margin:2px 0!important}
