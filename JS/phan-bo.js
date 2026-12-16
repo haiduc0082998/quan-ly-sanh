@@ -629,7 +629,7 @@ function render() {
   }
   // Beverage assignments share the same two-lane columns as leaders, immediately above them.
   for(const ds of (m.doorSlots||[]).filter(s=>s.role==='drink')){
-    const match=ds.key.match(/^drink-(\\d+)$/),start=match?Number(match[1]):0;
+    const match=ds.key.match(/^drink-([0-9]+)$/),start=match?Number(match[1]):0;
     if(!start)continue;
     const finish=Math.min(start+1,m.lanes.length);
     html+=`<div class="slot alignedslot beverage-slot" style="grid-column:${col(start)} / ${col(finish)+1};grid-row:2"><b>${esc(ds.label)}</b><span class="person ${ds.p?'':'missing'}">${ds.p?esc(ds.p.name+' – '+ds.p.level+(ds.kiêm?' · KIÊM':'')):'CHƯA CÓ NV'}</span></div>`;
