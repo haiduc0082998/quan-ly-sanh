@@ -1,0 +1,20 @@
+name: Staff allocation tests
+on:
+  push:
+    paths:
+      - 'JS/auto-allocation-engine.mjs'
+      - 'tests/auto-allocation.test.mjs'
+      - '.github/workflows/auto-allocation.yml'
+  pull_request:
+    paths:
+      - 'JS/auto-allocation-engine.mjs'
+      - 'tests/auto-allocation.test.mjs'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/auto-allocation.test.mjs
