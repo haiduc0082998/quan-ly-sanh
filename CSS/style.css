@@ -1062,3 +1062,17 @@ dialog .fields {
  .hall.aligned>.edge-equipment{grid-row:3!important;gap:1px!important}
  .hall.aligned>.door-summary-card{grid-row:5!important}
 }
+
+/* Two distinct ceremony rosters: four female greeters on left, two male door staff on right. */
+.hall.aligned>.door-summary-card{grid-row:5!important}
+.door-crew-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px}
+.door-crew-list>.person{min-width:0;padding:6px 4px;border:1px solid #c7d2da;border-radius:5px;background:#fff;overflow-wrap:anywhere;font-size:12px}
+.door-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.door-edit-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.door-edit-row>b{width:100%;font-size:12px}
+.door-edit-row>select{flex:1;min-width:0}
+@media print{
+ .door-crew-list{gap:2px!important;margin-top:2px!important}
+ .door-crew-list>.person{padding:2px!important;font-size:7px!important}
+ .door-edit-grid{display:none!important}
+}
