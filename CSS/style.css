@@ -992,3 +992,23 @@ dialog .fields {
  .hall.aligned>.sideextras{grid-row:5!important}
  .door-positions{display:none!important}
 }
+
+/* Final layout: door crew belongs to the same grid cell as its runner group. */
+.hall.aligned{grid-template-rows:repeat(4,max-content)!important}
+.hall.aligned>.runner-door-stack{grid-row:3!important;display:flex;flex-direction:column;gap:6px;min-width:0;align-self:start}
+.hall.aligned>.runner-door-stack>.slot{width:100%;box-sizing:border-box;min-width:0}
+.hall.aligned>.runner-door-stack>.door-under-runner{background:#edf2f7;border:1px solid #c0cdd8;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;text-align:center}
+.hall.aligned>.runner-door-stack>.door-under-runner b{font-size:12px;color:#17334b}
+.hall.aligned>.runner-door-stack>.door-under-runner .person{background:#f9fbfc;border:1px solid #c7d2da;border-radius:5px;padding:7px;overflow-wrap:anywhere}
+.hall.aligned>.sideextras{grid-row:4!important}
+.door-editor{margin-top:10px}
+.door-editor>summary{cursor:pointer;font-weight:600;color:#17334b;padding:8px;background:#edf2f7;border-radius:6px}
+@media print{
+ .hall.aligned{grid-template-rows:repeat(4,max-content)!important}
+ .hall.aligned>.runner-door-stack{grid-row:3!important;gap:2px!important}
+ .hall.aligned>.runner-door-stack>.door-under-runner{padding:2px!important;gap:1px!important}
+ .hall.aligned>.runner-door-stack>.door-under-runner b{font-size:7px!important}
+ .hall.aligned>.runner-door-stack>.door-under-runner .person{padding:2px!important;font-size:7px!important}
+ .hall.aligned>.sideextras{grid-row:4!important}
+ .door-editor{display:none!important}
+}
