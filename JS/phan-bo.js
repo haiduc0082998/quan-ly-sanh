@@ -622,7 +622,7 @@ function render() {
       html += `<div class="table" style="${c.priority ? 'border:2px solid #b7791f;background:#fff5d6' : ''}">${esc(c.label)}${c.priority ? ' · ƯU TIÊN' : ''}${c.ids.map(person).join('')}</div>`;
     html += '</div>';
   }
-  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 5">CATWALK · CỬA CHÍNH</div>`;
+  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 6">CATWALK · CỬA CHÍNH</div>`;
   for (let side = 0; side < 2; side++) {
     let bs = bars.filter((s, i) => i % 2 === side);
     html += `<div class="barrail" style="grid-column:${side ? end : 1};grid-row:1">${bs.map((s) => card([s], s.label)).join('')}</div>`;
@@ -643,12 +643,21 @@ function render() {
       }else html += card(ss, label, `grid-column:${col(nums[0])} / ${col(nums.at(-1)) + 1};grid-row:3`);
     }
   }
+  // Door duties are temporary. Show two names under each runner pair without removing their primary assignments.
+  const doorGroups=[['ceremony','MỞ CỬA LÀM LỄ',0],['greeting','ĐÓN KHÁCH ĐẦU GIỜ',1],['greeting','ĐÓN KHÁCH TRONG LỄ',2],['fooddoor','MỞ CỬA LÊN MÓN',0]];
+  for(let i=0;i<Math.ceil(m.lanes.length/2);i++){
+    const first=i*2+1,last=Math.min(first+1,m.lanes.length);
+    const [role,task,n]=doorGroups[i]||doorGroups[3];
+    const picks=['TRÁI','PHẢI'].map(side=>(m.doorSlots||[]).find(d=>d.role===role&&d.side===side&&(role!=='greeting'||d.key.endsWith('-'+n))));
+    const names=picks.map(d=>'<span class="person '+(d?.p?'':'missing')+'">'+esc(d?.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NV')+'</span>').join('');
+    html+='<div class="slot alignedslot door-hall-card" style="grid-column:'+col(first)+' / '+(col(last)+1)+';grid-row:4"><b>NHÂN SỰ MỞ CỬA D'+first+'–'+last+'</b><small>'+esc(task)+' · TRÁI / PHẢI</small>'+names+'</div>';
+  }
   for (let side = 0; side < 2; side++) {
     let ls = m.lanes.filter((l) => l.side === side);
     let ss = m.slots.filter(
       (s) => ['belt', 'wash', 'special', 'care'].includes(s.kind) && (Number(s.label.match(/\d+$/)[0]) - 1) % 2 === side,
     );
-    html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:4">${ss.map((s) => card([s], s.label)).join('')}</div>`;
+    html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:5">${ss.map((s) => card([s], s.label)).join('')}</div>`;
   }
   html += '</div>';
   html += renderDoorPositions(m);
