@@ -445,6 +445,7 @@ function generate() {
       }
     }
     model = {
+      drinkService: $('doorDrink')?.checked ?? false,
       slots,
       lanes,
       groups,
@@ -643,6 +644,7 @@ function render() {
     html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:4">${ss.map((s) => card([s], s.label)).join('')}</div>`;
   }
   html += '</div>';
+  html += renderDoorPositions(m);
   html += `<p class="hint">Tên lặp trên các bàn cùng cụm là nhiệm vụ chung, không phải phân bổ trùng.</p><div class="warning">${esc(w.join('\n') || 'Không phát hiện thiếu vị trí theo kiểm tra cơ bản.')}</div><div class="unused-panel"><b>NHÂN SỰ CHƯA PHÂN BỔ (${m.unused.length})</b><p class="hint">Kéo từng tên vào vị trí trống hoặc tên cần thay thế. Người bị thay sẽ trở về đây.</p><div class="unused-list">${m.unused.map((p, i) => person(-i - 1)).join('') || 'Không'}</div></div>`;
   $('result').innerHTML = html;
 }
@@ -654,6 +656,7 @@ function exportCSV() {
     [
       ['Vị trí', 'Tên', 'Giới tính', 'Loại', 'Hạng', 'Kiêm nhiệm'],
       ...model.slots.map((s) => [s.label, s.p?.name, s.p?.sex, s.p?.type, s.p?.grade, s.extra]),
+      ...(model.doorSlots||[]).map(s=>[s.label+' '+s.side,s.p?.name,s.p?.sex,s.p?.type,s.p?.grade,s.kiêm?'Kiêm':'']),
     ]
       .map((r) => r.map(q).join(','))
       .join('\r\n');
@@ -662,4 +665,79 @@ function exportCSV() {
   a.download = 'WP_Staff_Allocation.csv';
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+
+// Additional door and beverage assignments shown on the same hall plan.
+// Uses existing unused staff pool: staff already assigned to tables/runners cannot be reused.
+function doorEligible(p,role){
+ if(!p)return false;
+ const skilled=['FULL','5H','A'].includes(p.level);
+ if(role==='ceremony')return p.sex==='M'&&skilled;
+ if(role==='fooddoor')return p.sex==='F'&&skilled;
+ if(role==='greeting')return p.sex==='F'&&p.level!=='C';
+ return true;
+}
+function doorDefinitions(m){
+ const defs=[];
+ for(const side of ['TRÁI','PHẢI']){
+  defs.push({key:'ceremony-'+side,role:'ceremony',side,label:'MỞ CỬA LÀM LỄ'});
+  for(let i=1;i<=2;i++)defs.push({key:'greeting-'+side+'-'+i,role:'greeting',side,label:'ĐÓN KHÁCH '+i});
+  defs.push({key:'fooddoor-'+side,role:'fooddoor',side,label:'MỞ CỬA LÊN MÓN'});
+ }
+ if(m.drinkService){
+  const total=m.lanes.length;
+  for(let i=1;i<=total;i+=2)defs.push({key:'drink-'+i,role:'drink',side:'',label:'RÓT RƯỢU, NƯỚC D'+i+'–'+Math.min(total,i+1)});
+ }
+ return defs;
+}
+function fillDoorPositions(){
+ if(!model)return;
+ const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
+ const defs=doorDefinitions(model);
+ model.doorSlots=defs.map(d=>({...d,p:old.get(d.key)?.p||null,locked:!!old.get(d.key)?.locked,kiêm:!!old.get(d.key)?.kiêm}));
+ // Return staff from obsolete positions to unused.
+ for(const [key,s] of old)if(!defs.some(d=>d.key===key)&&s.p&&!s.kiêm)model.unused.push(s.p);
+ const order={ceremony:0,fooddoor:1,greeting:2,drink:3};
+ const queue=model.doorSlots.filter(s=>!s.locked&&!s.p).sort((a,b)=>order[a.role]-order[b.role]);
+ for(const s of queue){
+  let idx=model.unused.findIndex(p=>doorEligible(p,s.role));
+  if(idx>=0)s.p=model.unused.splice(idx,1)[0];
+ }
+ // Drink duty can be shared by one existing door employee, but not by table staff.
+ for(const s of queue.filter(s=>s.role==='drink'&&!s.p)){
+  const used=new Set(model.doorSlots.filter(x=>x.role==='drink'&&x.p).map(x=>x.p.name));
+  const door=model.doorSlots.find(x=>x.role!=='drink'&&x.p&&!used.has(x.p.name));
+  if(door){s.p=door.p;s.kiêm=true;}
+ }
+ model.edited=true;render();window.onPlan?.();
+}
+function assignDoor(key,value){
+ if(!model)return;
+ const s=model.doorSlots?.find(x=>x.key===key);if(!s||s.locked)return;
+ if(value&&model.doorSlots.some(x=>x!==s&&x.p?.name===value&&x.role!=='drink'))return alert('Nhân viên đã có vị trí cửa.');
+ const idx=model.unused.findIndex(p=>p.name===value);
+ if(value&&(idx<0||!doorEligible(model.unused[idx],s.role)))return alert('Không đúng điều kiện vị trí.');
+ if(s.p&&!s.kiêm)model.unused.push(s.p);
+ s.p=value?model.unused.splice(model.unused.findIndex(p=>p.name===value),1)[0]:null;
+ s.kiêm=false;s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
+}
+function toggleDoorLock(key){
+ const s=model?.doorSlots?.find(x=>x.key===key);if(!s)return;
+ s.locked=!s.locked;model.edited=true;render();window.onPlan?.();
+}
+function renderDoorPositions(m){
+ const slots=m.doorSlots||[], missing=slots.filter(s=>!s.p).length;
+ let html='<section class="door-positions"><div class="door-head"><h3>PHÂN CÔNG CỬA & RÓT RƯỢU, NƯỚC</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA / NƯỚC</button></div>';
+ html+='<p class="hint">8 vị trí cửa cố định. Rót rượu, nước: 1 người/2 dãy khi bật. Thiếu: <strong>'+missing+'</strong></p>';
+ html+='<div class="door-grid">';
+ for(const s of slots){
+  const options=[{name:'',label:'— CHƯA CÓ NHÂN SỰ —'},...m.unused.filter(p=>doorEligible(p,s.role)).map(p=>({name:p.name,label:p.name+' – '+p.level}))];
+  if(s.p)options.push({name:s.p.name,label:s.p.name+' – '+s.p.level+(s.kiêm?' · KIÊM':'')});
+  const unique=new Map(options.map(x=>[x.name,x]));
+  html+='<div class="door-card '+(!s.p?'door-missing':'')+'"><b>'+esc(s.label)+'</b><small>'+esc(s.side)+'</small><select '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)">';
+  for(const o of unique.values())html+='<option value="'+esc(o.name)+'" '+(s.p?.name===o.name?'selected':'')+'>'+esc(o.label)+'</option>';
+  html+='</select><button type="button" onclick="toggleDoorLock('+JSON.stringify(s.key).replace(/"/g,'&quot;')+')">'+(s.locked?'🔒':'🔓')+'</button></div>';
+ }
+ html+='</div></section>';return html;
 }
