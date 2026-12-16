@@ -445,6 +445,8 @@ function generate() {
         );
       }
     }
+    // Reserve qualified door personnel before finalizing support allocations.
+    // Move them out of lower-priority slots only when no unallocated staff remain.
     model = {
       drinkService: $('doorDrink')?.checked ?? false,
       slots,
@@ -620,10 +622,17 @@ function render() {
       html += `<div class="table" style="${c.priority ? 'border:2px solid #b7791f;background:#fff5d6' : ''}">${esc(c.label)}${c.priority ? ' · ƯU TIÊN' : ''}${c.ids.map(person).join('')}</div>`;
     html += '</div>';
   }
-  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 4">CATWALK · CỬA CHÍNH</div>`;
+  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 5">CATWALK · CỬA CHÍNH</div>`;
   for (let side = 0; side < 2; side++) {
     let bs = bars.filter((s, i) => i % 2 === side);
     html += `<div class="barrail" style="grid-column:${side ? end : 1};grid-row:1">${bs.map((s) => card([s], s.label)).join('')}</div>`;
+  }
+  // Beverage assignments share the same two-lane columns as leaders, immediately above them.
+  for(const ds of (m.doorSlots||[]).filter(s=>s.role==='drink')){
+    const match=ds.key.match(/^drink-(\\d+)$/),start=match?Number(match[1]):0;
+    if(!start)continue;
+    const finish=Math.min(start+1,m.lanes.length);
+    html+=`<div class="slot alignedslot beverage-slot" style="grid-column:${col(start)} / ${col(finish)+1};grid-row:2"><b>${esc(ds.label)}</b><span class="person ${ds.p?'':'missing'}">${ds.p?esc(ds.p.name+' – '+ds.p.level+(ds.kiêm?' · KIÊM':'')):'CHƯA CÓ NV'}</span></div>`;
   }
   for (let kind of ['leader', 'runner']) {
     let grouped = new Map();
@@ -633,7 +642,7 @@ function render() {
     }
     for (let [label, ss] of grouped) {
       let nums = label.match(/\d+/g).map(Number);
-      html += card(ss, label, `grid-column:${col(nums[0])} / ${col(nums.at(-1)) + 1};grid-row:${kind === 'leader' ? 2 : 3}`);
+      html += card(ss, label, `grid-column:${col(nums[0])} / ${col(nums.at(-1)) + 1};grid-row:${kind === 'leader' ? 3 : 4}`);
     }
   }
   for (let side = 0; side < 2; side++) {
@@ -703,6 +712,12 @@ function fillDoorPositions(){
  for(const s of queue){
   let idx=model.unused.findIndex(p=>doorEligible(p,s.role));
   if(idx>=0)s.p=model.unused.splice(idx,1)[0];
+  else if(s.role!=='drink'){
+   // Door jobs take precedence over service/support jobs; never silently duplicate personnel.
+   const candidates=model.slots.filter(x=>x.p&&x.kind!=='leader'&&doorEligible(x.p,s.role));
+   candidates.sort((a,b)=>({bar:0,runner:1,belt:2,wash:3,special:4,care:5,service:6}[a.kind]??9)-({bar:0,runner:1,belt:2,wash:3,special:4,care:5,service:6}[b.kind]??9));
+   const donor=candidates[0];if(donor){s.p=donor.p;donor.p=null;model.warnings.push('Đã chuyển '+s.p.name+' sang '+s.label+'; cần bổ sung '+donor.label);}
+  }
  }
  // Drink duty can be shared by one existing door employee, but not by table staff.
  for(const s of queue.filter(s=>s.role==='drink'&&!s.p)){
@@ -729,7 +744,7 @@ function toggleDoorLock(key){
  s.locked=!s.locked;model.edited=true;render();window.onPlan?.();
 }
 function renderDoorPositions(m){
- const slots=m.doorSlots||[], missing=slots.filter(s=>!s.p).length;
+ const slots=(m.doorSlots||[]).filter(s=>s.role!=='drink'), missing=slots.filter(s=>!s.p).length;
  let html='<section class="door-positions"><div class="door-head"><h3>PHÂN CÔNG CỬA & RÓT RƯỢU, NƯỚC</h3><button type="button" onclick="fillDoorPositions()">TỰ ĐỘNG XẾP CỬA / NƯỚC</button></div>';
  html+='<p class="hint">8 vị trí cửa cố định. Rót rượu, nước: 1 người/2 dãy khi bật. Thiếu: <strong>'+missing+'</strong></p>';
  html+='<div class="door-grid">';
