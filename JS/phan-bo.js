@@ -12,6 +12,7 @@ const ids = [
   'pax',
   'menu',
   'drink',
+  'doorDrink',
   'duration',
   'layout',
   'bar',
