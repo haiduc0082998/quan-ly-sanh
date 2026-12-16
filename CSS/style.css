@@ -1030,3 +1030,25 @@ dialog .fields {
  .hall.aligned>.sideextras{grid-row:5!important}
  .door-editor{display:none!important}
 }
+
+/* Equipment is anchored in the outermost side columns, not the runner row. */
+.hall.aligned>.edge-equipment{display:flex;flex-direction:column;align-self:start;gap:8px;min-width:0;grid-row:3 / 5!important}
+.hall.aligned>.edge-equipment>.slot{min-width:0;box-sizing:border-box;width:100%;padding:5px 3px;background:#edf3f8}
+.hall.aligned>.edge-equipment>.slot b{font-size:11px;overflow-wrap:anywhere}
+.hall.aligned>.edge-equipment .person{font-size:11px;padding:5px 2px;overflow-wrap:anywhere}
+.hall.aligned>.door-summary-card{grid-row:5!important;align-self:start}
+.door-summary-tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.door-duty{min-width:0}
+.door-duty>b{display:block;font-size:10px;margin-bottom:4px}
+.door-duty-names{display:flex;flex-direction:column;gap:3px}
+.door-duty-names .person{font-size:10px;overflow-wrap:anywhere;padding:4px 2px;background:#fff}
+.hall.aligned>.sideextras{grid-row:4!important}
+@media print{
+ .hall.aligned>.edge-equipment{grid-row:3 / 5!important;gap:2px!important}
+ .hall.aligned>.edge-equipment>.slot{padding:2px!important}
+ .hall.aligned>.edge-equipment>.slot b,.hall.aligned>.edge-equipment .person{font-size:6px!important}
+ .hall.aligned>.door-summary-card{grid-row:5!important}
+ .door-summary-tasks{gap:2px!important}
+ .door-duty>b,.door-duty-names .person{font-size:6px!important;padding:1px!important}
+ .hall.aligned>.sideextras{grid-row:4!important}
+}
