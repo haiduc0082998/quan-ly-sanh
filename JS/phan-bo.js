@@ -649,7 +649,7 @@ function render() {
     const edge=side===0?1:end;
     const sideIndex=side+1;
     const equipment=m.slots.filter(x=>['belt','wash'].includes(x.kind)&&Number(x.label.match(/\d+$/)?.[0])===sideIndex);
-    if(equipment.length)html+='<div class="edge-equipment" style="grid-column:'+edge+';grid-row:3 / 5">'+equipment.map(x=>card([x],x.label)).join('')+'</div>';
+    if(equipment.length)html+='<div class="edge-equipment" style="grid-column:'+edge+';grid-row:3">'+equipment.map(x=>card([x],x.label)).join('')+'</div>';
   }
   // The final row is reserved for opening doors and welcoming guests.
   for(let side=0;side<2;side++){
