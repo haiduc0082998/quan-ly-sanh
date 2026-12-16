@@ -622,7 +622,7 @@ function render() {
       html += `<div class="table" style="${c.priority ? 'border:2px solid #b7791f;background:#fff5d6' : ''}">${esc(c.label)}${c.priority ? ' · ƯU TIÊN' : ''}${c.ids.map(person).join('')}</div>`;
     html += '</div>';
   }
-  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 5">CATWALK · CỬA CHÍNH</div>`;
+  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 6">CATWALK · CỬA CHÍNH</div>`;
   for (let side = 0; side < 2; side++) {
     let bs = bars.filter((s, i) => i % 2 === side);
     html += `<div class="barrail" style="grid-column:${side ? end : 1};grid-row:1">${bs.map((s) => card([s], s.label)).join('')}</div>`;
@@ -640,27 +640,28 @@ function render() {
         const beverages=(m.doorSlots||[]).filter(d=>d.role==='drink'&&Number(d.key.split('-')[1])>=first&&Number(d.key.split('-')[1])<=last);
         let beverageHtml=beverages.map(d=>'<div class="beverage-in-lead"><b>'+esc(d.label)+'</b><span class="person '+(d.p?'':'missing')+'">'+(d.p?esc(d.p.name+' – '+d.p.level+(d.kiêm?' · KIÊM':'')):'CHƯA CÓ NV')+'</span></div>').join('');
         html+='<div class="leader-with-drink" style="grid-column:'+col(first)+' / '+(col(last)+1)+';grid-row:2">'+beverageHtml+card(ss,label)+'</div>';
-      }else {
-        const first=nums[0],last=nums.at(-1);
-        const side=first<=left?'TRÁI':'PHẢI';
-        const picks=[
-          (m.doorSlots||[]).find(d=>d.role==='ceremony'&&d.side===side),
-          (m.doorSlots||[]).find(d=>d.role==='fooddoor'&&d.side===side)
-        ];
-        const doorNames=picks.map(d=>'<span class="person '+(d?.p?'':'missing')+'">'+esc(d?.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NV')+'</span>').join('');
-        html+='<div class="runner-door-stack" style="grid-column:'+col(first)+' / '+(col(last)+1)+';grid-row:3">'+card(ss,label)+'<div class="slot alignedslot door-under-runner"><b>NHÂN SỰ MỞ CỬA</b>'+doorNames+'</div></div>';
-      }
+      }else html += card(ss,label,'grid-column:'+col(nums[0])+' / '+(col(nums.at(-1))+1)+';grid-row:3');
+
     }
+  }
+  // One compact, clearly visible door crew card under each half's runner row.
+  for(let side=0;side<2;side++){
+    const lanes=m.lanes.filter(l=>l.side===side);
+    if(!lanes.length)continue;
+    const sideName=side===0?'TRÁI':'PHẢI';
+    const crew=['ceremony','fooddoor'].map(role=>(m.doorSlots||[]).find(d=>d.side===sideName&&d.role===role));
+    const cells=crew.map(d=>'<span class="person '+(d?.p?'':'missing')+'">'+esc(d?.p?d.p.name+' – '+d.p.level:'CHƯA CÓ NHÂN SỰ')+'</span>').join('');
+    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:4"><b>NHÂN SỰ MỞ CỬA · '+sideName+'</b><div class="door-summary-people">'+cells+'</div></div>';
   }
   for (let side = 0; side < 2; side++) {
     let ls = m.lanes.filter((l) => l.side === side);
     let ss = m.slots.filter(
       (s) => ['belt', 'wash', 'special', 'care'].includes(s.kind) && (Number(s.label.match(/\d+$/)[0]) - 1) % 2 === side,
     );
-    html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:4">${ss.map((s) => card([s], s.label)).join('')}</div>`;
+    html += `<div class="sideextras" style="grid-column:${col(ls[0].number)} / ${col(ls.at(-1).number) + 1};grid-row:5">${ss.map((s) => card([s], s.label)).join('')}</div>`;
   }
   html += '</div>';
-  html += '<details class="door-editor"><summary>CHỈNH SỬA NHÂN SỰ CỬA</summary>'+renderDoorPositions(m)+'</details>';
+  html += '<details class="door-editor"><summary>CHỈNH SỬA NHÂN SỰ CỬA (8 VỊ TRÍ)</summary>'+renderDoorPositions(m)+'</details>';
   html += `<p class="hint">Tên lặp trên các bàn cùng cụm là nhiệm vụ chung, không phải phân bổ trùng.</p><div class="warning">${esc(w.join('\n') || 'Không phát hiện thiếu vị trí theo kiểm tra cơ bản.')}</div><div class="unused-panel"><b>NHÂN SỰ CHƯA PHÂN BỔ (${m.unused.length})</b><p class="hint">Kéo từng tên vào vị trí trống hoặc tên cần thay thế. Người bị thay sẽ trở về đây.</p><div class="unused-list">${m.unused.map((p, i) => person(-i - 1)).join('') || 'Không'}</div></div>`;
   $('result').innerHTML = html;
 }
