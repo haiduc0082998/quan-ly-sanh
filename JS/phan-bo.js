@@ -627,13 +627,6 @@ function render() {
     let bs = bars.filter((s, i) => i % 2 === side);
     html += `<div class="barrail" style="grid-column:${side ? end : 1};grid-row:1">${bs.map((s) => card([s], s.label)).join('')}</div>`;
   }
-  // Beverage assignments share the same two-lane columns as leaders, immediately above them.
-  for(const ds of (m.doorSlots||[]).filter(s=>s.role==='drink')){
-    const match=ds.key.match(/^drink-([0-9]+)$/),start=match?Number(match[1]):0;
-    if(!start)continue;
-    const finish=Math.min(start+1,m.lanes.length);
-    html+=`<div class="slot alignedslot beverage-slot" style="grid-column:${col(start)} / ${col(finish)+1};grid-row:2"><b>${esc(ds.label)}</b><span class="person ${ds.p?'':'missing'}">${ds.p?esc(ds.p.name+' – '+ds.p.level+(ds.kiêm?' · KIÊM':'')):'CHƯA CÓ NV'}</span></div>`;
-  }
   for (let kind of ['leader', 'runner']) {
     let grouped = new Map();
     for (let s of m.slots.filter((s) => s.kind === kind)) {
@@ -642,7 +635,12 @@ function render() {
     }
     for (let [label, ss] of grouped) {
       let nums = label.match(/\d+/g).map(Number);
-      html += card(ss, label, `grid-column:${col(nums[0])} / ${col(nums.at(-1)) + 1};grid-row:${kind === 'leader' ? 3 : 4}`);
+      if(kind==='leader'){
+        const first=nums[0], last=nums.at(-1);
+        const beverages=(m.doorSlots||[]).filter(d=>d.role==='drink'&&Number(d.key.split('-')[1])>=first&&Number(d.key.split('-')[1])<=last);
+        let beverageHtml=beverages.map(d=>'<div class="beverage-in-lead"><b>'+esc(d.label)+'</b><span class="person '+(d.p?'':'missing')+'">'+(d.p?esc(d.p.name+' – '+d.p.level+(d.kiêm?' · KIÊM':'')):'CHƯA CÓ NV')+'</span></div>').join('');
+        html+='<div class="leader-with-drink" style="grid-column:'+col(first)+' / '+(col(last)+1)+';grid-row:2">'+beverageHtml+card(ss,label)+'</div>';
+      }else html += card(ss, label, `grid-column:${col(nums[0])} / ${col(nums.at(-1)) + 1};grid-row:3`);
     }
   }
   for (let side = 0; side < 2; side++) {
@@ -732,11 +730,14 @@ function fillDoorPositions(){
 function assignDoor(key,value){
  if(!model)return;
  const s=model.doorSlots?.find(x=>x.key===key);if(!s||s.locked)return;
- if(value&&model.doorSlots.some(x=>x!==s&&x.p?.name===value&&x.role!=='drink'))return alert('Nhân viên đã có vị trí cửa.');
+ if(value&&model.doorSlots.some(x=>x!==s&&x.p?.name===value))return alert('Nhân viên đã được phân công cửa hoặc rót nước.');
  const idx=model.unused.findIndex(p=>p.name===value);
- if(value&&(idx<0||!doorEligible(model.unused[idx],s.role)))return alert('Không đúng điều kiện vị trí.');
+ const donor=model.slots.find(x=>x.p?.name===value&&x.kind!=='leader');
+ const chosen=idx>=0?model.unused[idx]:donor?.p;
+ if(value&&(!chosen||!doorEligible(chosen,s.role)))return alert('Không đúng điều kiện vị trí.');
  if(s.p&&!s.kiêm)model.unused.push(s.p);
- s.p=value?model.unused.splice(model.unused.findIndex(p=>p.name===value),1)[0]:null;
+ if(value){if(idx>=0)model.unused.splice(idx,1);else if(donor){donor.p=null;model.warnings.push('Điều chuyển '+value+' sang '+s.label+'; cần bổ sung '+donor.label);}}
+ s.p=value?chosen:null;
  s.kiêm=false;s.locked=!!s.p;model.edited=true;render();window.onPlan?.();
 }
 function toggleDoorLock(key){
@@ -749,7 +750,8 @@ function renderDoorPositions(m){
  html+='<p class="hint">8 vị trí cửa cố định. Rót rượu, nước: 1 người/2 dãy khi bật. Thiếu: <strong>'+missing+'</strong></p>';
  html+='<div class="door-grid">';
  for(const s of slots){
-  const options=[{name:'',label:'— CHƯA CÓ NHÂN SỰ —'},...m.unused.filter(p=>doorEligible(p,s.role)).map(p=>({name:p.name,label:p.name+' – '+p.level}))];
+  const available=[...m.unused,...m.slots.filter(x=>x.kind!=='leader'&&x.p).map(x=>x.p)].filter(p=>doorEligible(p,s.role));
+  const options=[{name:'',label:'— CHƯA CÓ NHÂN SỰ —'},...available.map(p=>({name:p.name,label:p.name+' – '+p.level}))];
   if(s.p)options.push({name:s.p.name,label:s.p.name+' – '+s.p.level+(s.kiêm?' · KIÊM':'')});
   const unique=new Map(options.map(x=>[x.name,x]));
   html+='<div class="door-card '+(!s.p?'door-missing':'')+'"><b>'+esc(s.label)+'</b><small>'+esc(s.side)+'</small><select '+(s.locked?'disabled':'')+' onchange="assignDoor('+JSON.stringify(s.key).replace(/"/g,'&quot;')+',this.value)">';
