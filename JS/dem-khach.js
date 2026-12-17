@@ -53,7 +53,7 @@ function guestApply(g, busy) {
     for (let j = 0; j < n; j++) {
       let id = i + '_' + j,
         t = { ...guestCell(i, j) };
-      for (let a of ['m', 'c', 'dp']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
+      for (let a of ['m', 'c', 'dp', 'dpOrder']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
       g.t[id] = t;
       for (let a of ['m', 'c']) {
         let el = $('gi' + a + id),
@@ -90,6 +90,12 @@ function guestRender() {
 }
 
 function guestSet(i, j, a, v) {
+  if(a === 'dp') {
+    const id = i + '_' + j;
+    const order = v ? Math.max(Date.now(), ...Object.values(guest.t).map(t => Number(t.dpOrder || 0)+1)) : 0;
+    guest.t[id] = {...guestCell(i,j), dpOrder:order};
+    window.onField?.(`guest.t.${id}.dpOrder`, order);
+  }
   guest.t[i + '_' + j] = { ...guestCell(i, j), [a]: v };
   guestUpdate();
   window.onField?.(`guest.t.${i}_${j}.${a}`, v);
@@ -108,6 +114,12 @@ function guestKitchenEdit(i, el) {
   window.onField?.('guest.k.' + i, v);
 }
 
+function guestReserveRanks() {
+  const ids = [];
+  guest.n.forEach((n,i)=>{for(let j=0;j<n;j++)if(guestCell(i,j).dp)ids.push(i+'_'+j)});
+  ids.sort((a,b)=>(Number(guest.t[a]?.dpOrder)||0)-(Number(guest.t[b]?.dpOrder)||0));
+  return new Map(ids.map((id,i)=>[id,'Tăng '+String(i+1).padStart(2,'0')]));
+}
 function guestUpdate() {
   if (!guest) return;
   $('guestTitle').textContent = ['event', 'venue', 'date', 'time'].map((k) => $(k).value).filter(Boolean).join(' · ');
@@ -116,6 +128,7 @@ function guestUpdate() {
     stale = !guestSame(guest, guestBlank());
   } catch (e) {}
   $('guestStale').hidden = !stale;
+  const reserveRanks = guestReserveRanks();
   let totals = { m: 0, c: 0, done: 0, open: 0, dp: 0 },
     kitchens = new Map(),
     shareSides = [0, 0],
@@ -132,7 +145,7 @@ function guestUpdate() {
         el = $('gc' + i + '_' + j);
       el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
       el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = !!t.dp));
-      $('gt' + i + '_' + j).textContent = t.dp ? 'Chưa mở' : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
+      $('gt' + i + '_' + j).textContent = t.dp ? reserveRanks.get(i+'_'+j) : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
       if (t.dp) {
         totals.dp++;
         continue;
@@ -162,13 +175,14 @@ function guestUpdate() {
 
 function guestCSV() {
   if (!guest) return;
+  const reserveRanks = guestReserveRanks();
   let rows = [['Sự kiện', 'Sảnh', 'Ngày', 'Giờ', 'Dãy', 'Bàn', 'Bếp', 'Mặn', 'Chay', 'Tổng', 'Trạng thái']],
     info = ['event', 'venue', 'date', 'time'].map((k) => $(k).value);
   guest.n.forEach((n, i) => {
     for (let j = 0; j < n; j++) {
       let t = guestCell(i, j),
         done = t.m != null && t.c != null;
-      rows.push([...info, i + 1, j + 1, guestKitchenOf(i), t.dp ? '' : t.m, t.dp ? '' : t.c, t.dp || !done ? '' : t.m + t.c, t.dp ? 'DP' : done ? 'Đã đếm' : 'Chưa đủ dữ liệu']);
+      rows.push([...info, i + 1, j + 1, guestKitchenOf(i), t.dp ? '' : t.m, t.dp ? '' : t.c, t.dp || !done ? '' : t.m + t.c, t.dp ? reserveRanks.get(i+'_'+j) : done ? 'Đã đếm' : 'Chưa đủ dữ liệu']);
     }
   });
   let q = (v) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
