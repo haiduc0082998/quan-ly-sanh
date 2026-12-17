@@ -1100,3 +1100,6 @@ dialog .fields {
  .hall.aligned>.door-summary-card{grid-row:6!important}
  #allocation-build-tag{display:none!important}
 }
+
+.gcell[data-state="warning11"]{background:#fff0a6!important;border-color:#d5a323!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.gcell[data-state="warning11"] small{color:#805000;font-weight:700}
