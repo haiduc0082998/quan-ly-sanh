@@ -1082,3 +1082,21 @@ dialog .fields {
 .door-staff-select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid #c5d1db;border-radius:5px;background:#fff;color:#17334b;padding:7px 3px;font-size:11px;text-overflow:ellipsis}
 .door-crew-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media print{.door-staff-select{font-size:7px!important;padding:2px!important;border:1px solid #ddd!important;appearance:none!important;-webkit-appearance:none!important}}
+
+/* v15: explicit six-row hall layout, including print. */
+.hall.aligned{grid-template-rows:repeat(6,max-content)!important}
+.hall.aligned>.lane{grid-row:2!important}
+.hall.aligned>.leader-with-drink{grid-row:3!important}
+.hall.aligned>.slot.alignedslot[style*="grid-row:4"]{grid-row:4!important;align-self:start}
+.hall.aligned>.sideextras{grid-row:5!important}
+.hall.aligned>.door-summary-card{grid-row:6!important}
+.hall.aligned>.plan-stage{width:100%;margin:0;align-self:center;box-sizing:border-box}
+.hall.aligned>.slot.alignedslot[style*="grid-row:1"]{align-self:center;min-width:0}
+@media print{
+ .hall.aligned{grid-template-rows:repeat(6,max-content)!important;grid-template-columns:var(--print-cols)!important}
+ .hall.aligned>.plan-stage{width:100%!important;margin:0!important}
+ .hall.aligned .table,.hall.aligned.share .table{height:11mm!important}
+ .hall.aligned>.sideextras{grid-row:5!important}
+ .hall.aligned>.door-summary-card{grid-row:6!important}
+ #allocation-build-tag{display:none!important}
+}
