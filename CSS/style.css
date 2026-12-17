@@ -1197,3 +1197,25 @@ dialog .fields {
  .event-check{flex-direction:column;padding:8px;font-size:13px}
 }
 @media print{#vEvent .event-tabs{display:none!important}}
+
+/* V21.2 – preview and PDF use the same A4 page images. */
+.report-dialog{box-sizing:border-box;padding:0;border:1px solid #c4d1db;border-radius:12px;width:min(1100px,96vw);max-width:96vw;max-height:94vh;background:#e5ebef;color:#17334b;overflow:auto}
+.report-dialog::backdrop{background:#162d40a0}
+.print-toolbar{position:sticky;top:0;z-index:2;background:#fff;padding:12px 16px;border-bottom:1px solid #c4d1db}
+.print-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.print-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.print-buttons a,.print-buttons button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:6px;font-weight:600;text-decoration:none;font-size:14px;background:#17334b;color:#fff;border:0;margin:0}
+.print-buttons .secondary{background:#e5edf2;color:#17334b}
+#printStatus{margin:8px 0 0;font-size:12px;color:#425970}
+.print-sheets{display:grid;gap:12px;padding:12px}
+.print-sheets img{width:100%;height:auto;display:block;background:white;box-shadow:0 2px 6px #0002}
+@media(max-width:600px){.report-dialog{width:98vw;max-width:98vw}.print-buttons{display:grid;grid-template-columns:1fr 1fr}.print-toolbar{padding:9px}.print-sheets{padding:5px}}
+@media print{
+ body.print-report-open> :not(#printCenter){display:none!important}
+ body.print-report-open #printCenter{display:block!important;position:static!important;inset:auto!important;margin:0!important;padding:0!important;width:287mm!important;max-width:none!important;height:auto!important;max-height:none!important;border:0!important;overflow:visible!important;background:#fff!important}
+ body.print-report-open #printCenter::backdrop{display:none!important}
+ body.print-report-open .print-toolbar{display:none!important}
+ body.print-report-open #printSheets{display:block!important;padding:0!important;margin:0!important;overflow:visible!important}
+ body.print-report-open #printSheets img{display:block!important;width:282mm!important;height:auto!important;margin:0 auto!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
+ body.print-report-open #printSheets img:last-child{break-after:auto;page-break-after:auto}
+}

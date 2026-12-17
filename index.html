@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=checklist-v21-1">
+<link rel="stylesheet" href="CSS/style.css?v=print-v21-2">
 </head>
 <body>
 <header class="top">
@@ -92,18 +92,18 @@
         <details><summary>Định dạng 4 cột cũ (Tên; Nam/Nữ; Loại; Hạng)</summary><textarea id="staff"></textarea></details>
         <div class="row"><button onclick="generate()">Xếp sơ đồ</button><button class="secondary" type="button" onclick="fillDoorPositions()">Xếp cửa / rót nước</button><button class="secondary" id="btnDemo">Nạp dữ liệu mẫu</button></div></section>
       <section class="panel" id="output"><h2 class="controls">Sơ đồ phân bổ</h2><div id="result"></div></section>
-      <div class="actions"><button onclick="window.print()">In / Lưu PDF A4 ngang</button><button onclick="exportCSV()">Xuất CSV cho Excel</button><button class="secondary" onclick="clearSelection()">Bỏ chọn vị trí</button>
+      <div class="actions"><button onclick="wpPrintOpen('staff')">In / PDF A4 ngang</button><button onclick="exportCSV()">Xuất CSV cho Excel</button><button class="secondary" onclick="clearSelection()">Bỏ chọn vị trí</button>
         <p class="hint">Đổi vị trí: kéo tên thả lên tên khác, hoặc bấm lần lượt hai tên. Cụm bàn đi theo nhân sự. Kiểm tra lại cảnh báo sau khi đổi.</p></div>
     </div>
 
     <section id="guestTab" class="panel" hidden>
-      <div class="actions"><button onclick="guestInit()">Cập nhật layout từ sự kiện</button><button onclick="guestCSV()">Xuất CSV</button><button onclick="window.print()">In / PDF</button></div>
+      <div class="actions"><button onclick="guestInit()">Cập nhật layout từ sự kiện</button><button onclick="guestCSV()">Xuất CSV</button><button onclick="wpPrintOpen('guest')">In / PDF</button></div>
       <p id="guestStale" class="notice" hidden>Layout sự kiện đã khác với sơ đồ đếm khách. Bấm “Cập nhật layout từ sự kiện” để dùng layout mới.</p>
       <h2 id="guestTitle"></h2><div id="guestKitchen" class="fields"></div><div id="guestTotals" class="summary"></div><div id="guestGrid"></div>
       <p class="hint">Ô trống: chưa đếm. Nhập 0 nếu không có khách. DP: bàn dự phòng chưa mở, không tính tổng.</p>
     </section>
     <section id="checklistTab" class="panel check-panel" hidden>
-      <div class="check-heading"><div><h2>CHECKLIST TIỆC</h2><p class="hint">Giao người phụ trách trước khi đánh dấu đã làm. Mỗi công việc lưu riêng theo tiệc và ghi nhận tài khoản thực hiện.</p></div><button id="checkExportBtn" type="button" class="secondary">Xuất CSV</button></div>
+      <div class="check-heading"><div><h2>CHECKLIST TIỆC</h2><p class="hint">Giao người phụ trách trước khi đánh dấu đã làm. Mỗi công việc lưu riêng theo tiệc và ghi nhận tài khoản thực hiện.</p></div><div class="row"><button type="button" onclick="wpPrintOpen('checklist')">In / PDF</button><button id="checkExportBtn" type="button" class="secondary">Xuất CSV</button></div></div>
       <div id="checkSummary" class="check-summary" aria-live="polite"></div>
       <div id="checkPhaseNav" class="check-phases" aria-label="Giai đoạn checklist"></div>
       <div class="check-tools">
@@ -144,11 +144,17 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="JS/phan-bo.js?v=checklist-v21-1"></script>
-<script src="JS/dem-khach.js?v=checklist-v21-1"></script>
-<script src="JS/checklist.js?v=checklist-v21-1"></script>
-<script type="module" src="JS/app.js?v=checklist-v21-1"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.1 · CHECKLIST";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<dialog id="printCenter" class="report-dialog" aria-labelledby="printTitle">
+  <div class="print-toolbar"><div class="print-head"><b id="printTitle">Xem trước A4 ngang</b><button id="printClose" type="button" class="secondary">Đóng</button></div>
+  <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
+  <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
+</dialog>
+<script src="JS/phan-bo.js?v=print-v21-2"></script>
+<script src="JS/dem-khach.js?v=print-v21-2"></script>
+<script src="JS/checklist.js?v=print-v21-2"></script>
+<script src="JS/print-center.js?v=print-v21-2"></script>
+<script type="module" src="JS/app.js?v=print-v21-2"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.2 · MOBILE PRINT";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 
