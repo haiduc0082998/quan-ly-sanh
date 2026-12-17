@@ -24,3 +24,30 @@ test('all three tabs use the same preview; only direct button calls print',()=>{
  assert.match(js,/\$\('printNow'\)\.onclick=/);
  assert.doesNotMatch(js,/fetch\(|onField\(|onFields\(|updateDoc\(/);
 });
+
+test('print card retains computed screen colors, including grade and missing slot background',()=>{
+ const {parts,blockFor,card}=require('../JS/print-center.js');
+ const before=global.getComputedStyle;
+ global.getComputedStyle=el=>el.css;
+ const mk=(tag,value,color,background,border,person=false)=>({nodeType:1,tagName:tag,textContent:value,childNodes:[],classList:{contains:k=>person&&k==='person'},css:{color,backgroundColor:background,borderTopColor:border,borderTopStyle:'solid'}});
+ try{
+  const title=mk('H4','DÃY 1','rgb(25,51,74)','rgb(249,232,189)','rgb(0,0,0)');
+  const a=mk('SPAN','An – A','rgb(22,101,52)','rgb(243,247,250)','rgb(204,215,223)',true);
+  const b=mk('SPAN','Bình – B','rgb(23,88,160)','rgb(243,247,250)','rgb(204,215,223)',true);
+  const c=mk('SPAN','Chi – C','rgb(180,83,9)','rgb(243,247,250)','rgb(204,215,223)',true);
+  const missing=mk('SPAN','CHƯA CÓ NV','rgb(185,28,28)','rgb(254,226,226)','rgb(204,215,223)',true);
+  const root=mk('DIV','','rgb(25,51,74)','rgb(255,245,214)','rgb(183,121,31)');root.childNodes=[title,a,b,c,missing];
+  const block=blockFor(root);assert.equal(block.fill,'rgb(255,245,214)');assert.equal(block.stroke,'rgb(183,121,31)');
+  assert.equal(parts(title)[0].color,'rgb(25,51,74)');
+  const fills=[],texts=[],ctx={measureText:s=>({width:s.length*9}),fillRect(){fills.push(this.fillStyle);},strokeRect(){},fillText(s){texts.push([s,this.fillStyle]);}};
+  card(ctx,block.lines,0,0,350,block.fill,true,0,block.stroke);
+  assert.ok(fills.includes('rgb(254,226,226)'));assert.ok(fills.includes('rgb(255,245,214)'));
+  for(const node of [a,b,c,missing])assert.ok(texts.some(([t,color])=>t===node.textContent&&color===node.css.color));
+ }finally{global.getComputedStyle=before;}
+});
+test('checklist colors reflect completed, conditional and pending states',()=>{
+ const {checklistColor}=require('../JS/print-center.js');
+ assert.equal(checklistColor(['','','','Đã làm\nTên'],3).fill,'#d0efdd');
+ assert.equal(checklistColor(['','','','Không áp dụng'],3).fill,'#e1e6ea');
+ assert.equal(checklistColor(['','','','Chưa làm'],3).fill,'#fff0cc');
+});
