@@ -609,14 +609,14 @@ function render() {
       );
     })
     .join(' | ');
-  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(105px,.85fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(105px,.85fr)">`;
+  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="hall aligned ${m.share ? 'share' : ''}" style="--print-cols:${m.slots.filter(x=>x.kind==='bar').length>2?'22mm':'0px'} repeat(${m.lanes.filter(l=>l.side===0).length},minmax(0,1fr)) 6mm repeat(${m.lanes.filter(l=>l.side===1).length},minmax(0,1fr)) ${m.slots.filter(x=>x.kind==='bar').length>3?'22mm':'0px'};grid-template-columns: ${m.slots.filter(x=>x.kind==='bar').length>2?'minmax(105px,.85fr)':'0px'} repeat(${m.lanes.filter(l=>l.side===0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter(l=>l.side===1).length},minmax(var(--lane),1fr)) ${m.slots.filter(x=>x.kind==='bar').length>3?'minmax(105px,.85fr)':'0px'}">`;
   let left = m.lanes.filter((l) => l.side === 0).length,
     end = m.lanes.length + 3,
     col = (n) => n + 1 + (n > left ? 1 : 0);
   let bars = m.slots.filter((s) => s.kind === 'bar');
   let card = (ss, title, style = '') =>
     `<div class="slot alignedslot" style="${style}"><b>${esc(title)}</b>${ss.map((s) => person(s.id)).join('')}</div>`;
-  html += '<div class="stage plan-stage" style="grid-column:'+(col(1)+1)+' / '+col(m.lanes.length)+';grid-row:1">SÂN KHẤU</div>';
+  html += '<div class="stage plan-stage" style="grid-column:'+(col(1)+1)+' / '+Math.max(col(1)+2,col(m.lanes.length))+';grid-row:1">SÂN KHẤU</div>';
   for (let l of m.lanes) {
     html += `<div class="lane" style="grid-column:${col(l.number)};grid-row:2"><h4>DÃY ${l.number}</h4>`;
     for (let c of l.cells)
