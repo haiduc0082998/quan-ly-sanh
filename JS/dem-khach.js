@@ -82,7 +82,7 @@ function guestRender() {
         id = i + '_' + j,
         box = (a, label) =>
           `<label>${label}<input id="gi${a}${id}" type="number" inputmode="numeric" min="0" step="1" value="${t[a] ?? ''}" oninput="guestEdit(${i},${j},'${a}',this)"></label>`;
-      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
+      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> <span id="gdl${id}">DP chưa mở</span></label><small id="gt${id}"></small></div>`;
     }
   });
   $('guestGrid').innerHTML = h + '</div>';
@@ -94,10 +94,11 @@ function guestSet(i, j, a, v) {
     const id = i + '_' + j;
     const order = v ? Math.max(Date.now(), ...Object.values(guest.t).map(t => Number(t.dpOrder || 0)+1)) : 0;
     guest.t[id] = {...guestCell(i,j), dpOrder:order};
-    window.onField?.(`guest.t.${id}.dpOrder`, order);
+
   }
   guest.t[i + '_' + j] = { ...guestCell(i, j), [a]: v };
   guestUpdate();
+  if(a === 'dp') window.onField?.(`guest.t.${i}_${j}.dpOrder`, guestCell(i,j).dpOrder);
   window.onField?.(`guest.t.${i}_${j}.${a}`, v);
 }
 
@@ -146,6 +147,7 @@ function guestUpdate() {
       el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
       el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = !!t.dp));
       $('gt' + i + '_' + j).textContent = t.dp ? reserveRanks.get(i+'_'+j) : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
+      $('gdl'+i+'_'+j).textContent = t.dp ? reserveRanks.get(i+'_'+j) : 'DP chưa mở';
       if (t.dp) {
         totals.dp++;
         continue;
