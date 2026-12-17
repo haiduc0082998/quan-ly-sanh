@@ -1222,3 +1222,26 @@ dialog .fields {
 
 /* Keep full-color page images when printing from the report preview. */
 @media print{body.print-report-open #printCenter,body.print-report-open #printSheets img{print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important;filter:none!important}}
+
+
+/* V21.4: independent zoom for the two live diagrams; native horizontal scrolling. */
+.diagram-zoom {min-width:0;max-width:100%;margin:8px 0;}
+.diagram-zoom-tools {display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 8px;padding:6px;border:1px solid #d4dce4;border-radius:8px;background:#f6f9fb;}
+.diagram-zoom-tools button {margin:0;min-height:40px;padding:8px 10px;white-space:nowrap;}
+.diagram-zoom-tools button:first-child,.diagram-zoom-tools button:nth-of-type(2) {min-width:44px;font-size:18px;font-weight:700;}
+.diagram-zoom-value {min-width:49px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
+.diagram-zoom-tools button:disabled {opacity:.4;cursor:default;}
+.diagram-zoom-viewport {overflow-x:auto;overflow-y:hidden;max-width:100%;min-width:0;touch-action:pan-x pan-y;overscroll-behavior-x:contain;}
+.diagram-zoom-size {position:relative;overflow:hidden;min-width:0;}
+.diagram-zoom-board {position:absolute!important;top:0;left:0;transform-origin:top left;max-width:none!important;overflow:visible!important;box-sizing:border-box;}
+.diagram-zoom-board.hall {--lane:112px;}
+@media (max-width:700px) {
+  .diagram-zoom-board.ggrid input[type=number],.diagram-zoom-board .door-staff-select {font-size:16px;}
+  .diagram-zoom-tools {gap:4px;}
+  .diagram-zoom-tools button {padding:8px;}
+}
+@media print {
+  .diagram-zoom-tools{display:none!important;}
+  .diagram-zoom,.diagram-zoom-viewport,.diagram-zoom-size{width:auto!important;height:auto!important;overflow:visible!important;max-width:none!important;margin:0!important;}
+  .diagram-zoom-board{position:static!important;transform:none!important;width:100%!important;max-width:none!important;overflow:visible!important;}
+}
