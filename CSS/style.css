@@ -1103,3 +1103,7 @@ dialog .fields {
 
 .gcell[data-state="warning11"]{background:#fff0a6!important;border-color:#d5a323!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .gcell[data-state="warning11"] small{color:#805000;font-weight:700}
+
+
+/* Số thứ tự bàn dự phòng: dễ đọc cả trên màn hình và bản in. */
+.gcell[data-state="reserve"] small{font-weight:700;color:#17334b}

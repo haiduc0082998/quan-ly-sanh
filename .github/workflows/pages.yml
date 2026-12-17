@@ -24,6 +24,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Test guest reserve numbering
+        run: node --test tests/guest-reserve.test.cjs
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

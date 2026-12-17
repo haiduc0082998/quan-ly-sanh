@@ -572,8 +572,11 @@ function drawEventHead() {
 }
 
 function queue(path, value) {
+  queueFields({ [path]: value });
+}
+function queueFields(patch) {
   if (!openEvent.eid) return;
-  dirty.set(path, value);
+  for (const [path, value] of Object.entries(patch)) dirty.set(path, value);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 500);
   showSync();
@@ -606,6 +609,7 @@ $('btnDemo').onclick = () => {
 };
 
 window.onField = queue;
+window.onFields = queueFields;
 window.onPlan = () => {
   queue('plan', JSON.stringify(model));
   // Giữ sơ đồ vừa xếp trên màn hình cho tới khi bản này được ghi.
@@ -712,3 +716,4 @@ $('formUser').onsubmit = async (ev) => {
     fail(e);
   }
 };
+
