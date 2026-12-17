@@ -65,9 +65,9 @@ function parts(node){
   if(['B','H4','SPAN','SMALL'].includes(node.tagName))return [node.textContent.trim()].filter(Boolean);
   return Array.from(node.childNodes).flatMap(parts);
 }
-function card(c,lines,x,y,w,fill='#f0f5f8',draw=true){
+function card(c,lines,x,y,w,fill='#f0f5f8',draw=true,minHeight=0){
   const sizes=lines.map((s,i)=>({s,size:i?20:22,bold:!i}));
-  const h=18+sizes.reduce((a,l)=>a+wrap(c,l.s,w-14,l.size,l.bold).length*l.size*1.26+3,0);
+  const h=Math.max(minHeight,18+sizes.reduce((a,l)=>a+wrap(c,l.s,w-14,l.size,l.bold).length*l.size*1.26+3,0));
   if(draw){box(c,x,y,w,h,fill);let yy=y+8;for(const l of sizes)yy=text(c,l.s,x+7,yy,w-14,l.size,l.bold)+3;}
   return h;
 }
@@ -94,14 +94,20 @@ function planPages(){
       [{lines:parts(el),fill:el.classList.contains('stage')?'#d4e4ec':'#edf3f7'}];
     blocks=blocks.filter(b=>b.lines.length);
     if(!blocks.length)continue;
-    groups[row].push({x:starts[a-1],w,blocks});
+    groups[row].push({x:starts[a-1],w,blocks,lane:el.classList.contains('lane'),horizontal:el.classList.contains('sideextras')});
   }
-  const heights=groups.map(g=>Math.max(0,...g.map(v=>v.blocks.reduce((h,b)=>h+card(p.c,b.lines,0,0,v.w,b.fill,false)+4,0)))+6);
+  // Same physical table row has equal height across all lanes.
+  const laneHeights=[];
+  for(const v of groups[1].filter(v=>v.lane))v.blocks.forEach((b,i)=>{laneHeights[i]=Math.max(laneHeights[i]||0,card(p.c,b.lines,0,0,v.w,b.fill,false));});
+  function blockWidth(v){return v.horizontal?(v.w-4*(v.blocks.length-1))/v.blocks.length:v.w;}
+  function blockHeight(v,b,i){return card(p.c,b.lines,0,0,blockWidth(v),b.fill,false,v.lane?laneHeights[i]:0)+4;}
+  const heights=groups.map(g=>Math.max(0,...g.map(v=>v.horizontal?Math.max(...v.blocks.map((b,i)=>blockHeight(v,b,i))):v.blocks.reduce((h,b,i)=>h+blockHeight(v,b,i),0)))+6);
   const totalH=heights.reduce((a,b)=>a+b,0);
   const scale=Math.min((W-2*M)/starts.at(-1),(H-p.y-52)/totalH,1);
   p.c.save();p.c.translate(M+(W-2*M-starts.at(-1)*scale)/2,p.y);p.c.scale(scale,scale);
   let y=0;
-  groups.forEach((g,i)=>{for(const v of g){let yy=y;for(const b of v.blocks)yy+=card(p.c,b.lines,v.x,yy,v.w,b.fill)+4;}
+  groups.forEach((g,i)=>{for(const v of g){let yy=y;const bw=blockWidth(v);
+      v.blocks.forEach((b,i)=>{const hh=card(p.c,b.lines,v.x+(v.horizontal?i*(bw+4):0),yy,bw,b.fill,true,v.lane?laneHeights[i]:0);if(!v.horizontal)yy+=hh+4;});}
     if(i===1){const x=starts[left+1];box(p.c,x,y,42,heights[i]-6,'#e4e9ec');p.c.save();p.c.translate(x+9,y+12);p.c.rotate(Math.PI/2);text(p.c,'CATWALK · CỬA CHÍNH',0,0,heights[i]-24,17,true);p.c.restore();}y+=heights[i];});
   p.c.restore();
   // Add readable table roster for dense layouts.
@@ -146,10 +152,11 @@ function guestPages(){
     const end=Math.min(start+8,guest.n.length),max=Math.max(...guest.n.slice(start,end));
     for(let from=0;from<max;from+=8){
       const p=page('SƠ ĐỒ ĐẾM KHÁCH',sub+'\nDãy '+(start+1)+'–'+end+' · Bàn '+(from+1)+'–'+Math.min(max,from+8));pages.push(p);
-      const gap=7,cw=(W-2*M-gap*(end-start-1))/(end-start),rh=Math.min(95,(H-p.y-95)/Math.min(8,max-from));
+      const gap=7,walk=start<guest.left&&guest.left<end?32:0,cw=(W-2*M-gap*(end-start-1)-walk)/(end-start),rh=Math.min(95,(H-p.y-95)/Math.min(8,max-from));
       if(rh<62)throw Error('Tên sự kiện hoặc tên bếp quá dài để tạo sơ đồ A4. Vui lòng rút gọn.');
+      if(walk){const x=M+(guest.left-start)*(cw+gap)-gap/2;box(p.c,x,p.y,walk,Math.min(H-p.y-52,43+Math.min(8,max-from)*rh),'#e6e9ed');p.c.save();p.c.translate(x+6,p.y+10);p.c.rotate(Math.PI/2);text(p.c,'CATWALK',0,0,180,15,true);p.c.restore();}
       for(let i=start;i<end;i++){
-        const x=M+(i-start)*(cw+gap);box(p.c,x,p.y,cw,38,'#dfe9ef');text(p.c,'Dãy '+(i+1)+' · '+guestKitchenOf(i),x+6,p.y+7,cw-12,18,true);
+        const x=M+(i-start)*(cw+gap)+(i>=guest.left?walk:0);box(p.c,x,p.y,cw,38,'#dfe9ef');text(p.c,'Dãy '+(i+1)+' · '+guestKitchenOf(i),x+6,p.y+7,cw-12,18,true);
         for(let j=from;j<Math.min(guest.n[i],from+8);j++){
           const t=guestCell(i,j),sum=(t.m||0)+(t.c||0),done=t.m!=null&&t.c!=null,y=p.y+43+(j-from)*rh;
           box(p.c,x,y,cw,rh-4,t.dp?'#e6e9ed':sum>=11?'#fff1ae':done?'#e6f3e9':'#fff');
@@ -177,7 +184,7 @@ function open(kind){
   for(const {canvas} of pages){
     const url=canvas.toDataURL('image/jpeg',.94);if(!url.startsWith('data:image/jpeg;base64,'))throw Error('Thiết bị không tạo được ảnh PDF.');
     const im=document.createElement('img');im.alt='Trang '+(images.length+1);im.src=url;sheets.append(im);
-    images.push({width:canvas.width,height:canvas.height,data:Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))});
+    images.push({width:canvas.width,height:canvas.height,data:Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0))});canvas.width=1;canvas.height=1;
   }
   const blob=jpegPDF(images),name=('WP_'+kind+'_'+($('event').value||'tiec')+'_'+($('date').value||'')).replace(/[\\/:*?"<>|]/g,'_').slice(0,150)+'.pdf';
   prepared={blob,name,url:URL.createObjectURL(blob)};
