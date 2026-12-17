@@ -609,24 +609,26 @@ function render() {
       );
     })
     .join(' | ');
-  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="stage">SÂN KHẤU</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(105px,.85fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(105px,.85fr)">`;
+  let html = `<h2 style="text-align:center">${esc(m.event)} · ${esc(m.venue)}</h2><div style="text-align:center">${esc(m.date)} ${esc(m.time)} | ${m.total} bàn (${m.reserve} dự phòng) | ${m.total * m.pax} pax tối đa | ${m.share ? 'SHARE' : 'PORTION'}<br>${esc(m.drink)} · ${esc(m.duration)}</div><div class="summary">Phục vụ bàn: ${assigned}/${m.ideal} nhân viên (${m.share ? '2 nhân viên / 3 bàn' : '1 nhân viên / 2 bàn'})${assigned < m.ideal ? ` · <b class="lack">Thiếu ${m.ideal - assigned}</b>` : ''} · Nam đứng bàn: ${m.slots.filter((s) => s.kind === 'service' && s.p?.sex === 'M').length} · Hỗ trợ: ${m.slots.filter((s) => !['service', 'leader'].includes(s.kind) && s.p).length} · Chưa phân bổ: ${m.unused.length}</div><div class="summary">${esc(balanceText)}</div><div class="hall aligned ${m.share ? 'share' : ''}" style="grid-template-columns: minmax(105px,.85fr) repeat(${m.lanes.filter((l) => l.side === 0).length},minmax(var(--lane),1fr)) 36px repeat(${m.lanes.filter((l) => l.side === 1).length},minmax(var(--lane),1fr)) minmax(105px,.85fr)">`;
   let left = m.lanes.filter((l) => l.side === 0).length,
     end = m.lanes.length + 3,
     col = (n) => n + 1 + (n > left ? 1 : 0);
   let bars = m.slots.filter((s) => s.kind === 'bar');
   let card = (ss, title, style = '') =>
     `<div class="slot alignedslot" style="${style}"><b>${esc(title)}</b>${ss.map((s) => person(s.id)).join('')}</div>`;
+  html += '<div class="stage plan-stage" style="grid-column:'+(col(1)+1)+' / '+col(m.lanes.length)+';grid-row:1">SÂN KHẤU</div>';
   for (let l of m.lanes) {
-    html += `<div class="lane" style="grid-column:${col(l.number)};grid-row:1"><h4>DÃY ${l.number}</h4>`;
+    html += `<div class="lane" style="grid-column:${col(l.number)};grid-row:2"><h4>DÃY ${l.number}</h4>`;
     for (let c of l.cells)
       html += `<div class="table" style="${c.priority ? 'border:2px solid #b7791f;background:#fff5d6' : ''}">${esc(c.label)}${c.priority ? ' · ƯU TIÊN' : ''}${c.ids.map(person).join('')}</div>`;
     html += '</div>';
   }
-  html += `<div class="walk" style="grid-column:${left + 2};grid-row:1 / 6">CATWALK · CỬA CHÍNH</div>`;
-  for (let side = 0; side < 2; side++) {
-    let bs = bars.filter((s, i) => i % 2 === side);
-    html += `<div class="barrail" style="grid-column:${side ? end : 1};grid-row:1">${bs.map((s) => card([s], s.label)).join('')}</div>`;
-  }
+  html += `<div class="walk" style="grid-column:${left + 2};grid-row:2 / 6">CATWALK · CỬA CHÍNH</div>`;
+  for(let side=0;side<2;side++){
+ const first=bars[side],extra=bars.filter((x,i)=>i>=2&&i%2===side);
+ if(first)html+=card([first],first.label,'grid-column:'+col(side?m.lanes.length:1)+';grid-row:1');
+ if(extra.length)html+='<div class="barrail extra-bars" style="grid-column:'+(side?end:1)+';grid-row:2">'+extra.map(x=>card([x],x.label)).join('')+'</div>';
+ }
   for (let kind of ['leader', 'runner']) {
     let grouped = new Map();
     for (let s of m.slots.filter((s) => s.kind === kind)) {
@@ -639,17 +641,10 @@ function render() {
         const first=nums[0], last=nums.at(-1);
         const beverages=(m.doorSlots||[]).filter(d=>d.role==='drink'&&Number(d.key.split('-')[1])>=first&&Number(d.key.split('-')[1])<=last);
         let beverageHtml=beverages.map(d=>'<div class="beverage-in-lead"><b>'+esc(d.label)+'</b><span class="person '+(d.p?'':'missing')+'">'+(d.p?esc(d.p.name+' – '+d.p.level+(d.kiêm?' · KIÊM':'')):'CHƯA CÓ NV')+'</span></div>').join('');
-        html+='<div class="leader-with-drink" style="grid-column:'+col(first)+' / '+(col(last)+1)+';grid-row:2">'+beverageHtml+card(ss,label)+'</div>';
-      }else html += card(ss,label,'grid-column:'+col(nums[0])+' / '+(col(nums.at(-1))+1)+';grid-row:3');
+        html+='<div class="leader-with-drink" style="grid-column:'+col(first)+' / '+(col(last)+1)+';grid-row:3">'+beverageHtml+card(ss,label)+'</div>';
+      }else html += card(ss,label,'grid-column:'+col(nums[0])+' / '+(col(nums.at(-1))+1)+';grid-row:4');
 
     }
-  }
-  // Peripheral equipment: each side has its own belt and tray washing positions.
-  for(let side=0;side<2;side++){
-    const edge=side===0?1:end;
-    const sideIndex=side+1;
-    const equipment=m.slots.filter(x=>['belt','wash'].includes(x.kind)&&Number(x.label.match(/\d+$/)?.[0])===sideIndex);
-    if(equipment.length)html+='<div class="edge-equipment" style="grid-column:'+edge+';grid-row:3">'+equipment.map(x=>card([x],x.label)).join('')+'</div>';
   }
   for(let side=0;side<2;side++){
     const lanes=m.lanes.filter(l=>l.side===side);
@@ -658,12 +653,12 @@ function render() {
     const crew=(m.doorSlots||[]).filter(d=>d.role===role);
     const names=crew.map(d=>'<div class="door-direct-edit">'+doorStaffSelector(d,m)+'</div>').join('');
     const title=side===0?'NHÂN SỰ ĐÓN KHÁCH':'NHÂN SỰ MỞ CỬA LÀM LỄ';
-    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:5"><b>'+title+'</b><div class="door-crew-list">'+names+'</div></div>';
+    html+='<div class="door-summary-card" style="grid-column:'+col(lanes[0].number)+' / '+(col(lanes.at(-1).number)+1)+';grid-row:6"><b>'+title+'</b><div class="door-crew-list">'+names+'</div></div>';
   }
   for(let side=0;side<2;side++){
     const ls=m.lanes.filter(l=>l.side===side);
-    const ss=m.slots.filter(x=>['special','care'].includes(x.kind)&&(Number(x.label.match(/\d+$/)?.[0])-1)%2===side);
-    if(ss.length)html+='<div class="sideextras" style="grid-column:'+col(ls[0].number)+' / '+(col(ls.at(-1).number)+1)+';grid-row:4">'+ss.map(x=>card([x],x.label)).join('')+'</div>';
+    const ss=m.slots.filter(x=>['belt','wash','special','care'].includes(x.kind)&&(Number(x.label.match(/\d+$/)?.[0])-1)%2===side);
+    if(ss.length)html+='<div class="sideextras" style="grid-column:'+col(ls[0].number)+' / '+(col(ls.at(-1).number)+1)+';grid-row:5">'+ss.map(x=>card([x],x.label)).join('')+'</div>';
   }
   html += '</div>';
   html += '<details class="door-editor"><summary>CHỈNH SỬA ĐÓN KHÁCH (4 NỮ) / MỞ CỬA LÀM LỄ (2 NAM)</summary>'+renderDoorPositions(m)+'</details>';
