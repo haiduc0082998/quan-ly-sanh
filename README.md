@@ -47,3 +47,12 @@ Dữ liệu: `users/{email}`, `halls/{sảnh}`, `halls/{sảnh}/events/{tiệc}`
 - Module đếm khách chờ xác nhận tạo sơ đồ trước khi cho nhập, và giữ thứ tự DP khi tải lại.
 - Module riêng [Tự phân bổ thử nghiệm](./auto-allocation.html) theo đặc tả 8 ô cửa, lưu nháp trên **thiết bị**, không dùng thay module chính. Các quy tắc tạm, điểm danh/lịch sử và chốt liên thiết bị chưa được xác nhận triển khai sản xuất.
 - Chạy kiểm thử: `node --test tests/*.test.*`. Công việc GitHub Pages kiểm tra cú pháp và toàn bộ các bài test trước triển khai.
+
+
+## V21 – Checklist tiệc
+
+Trong từng tiệc, mở **Checklist tiệc** cạnh Đếm khách. Có 32 công việc cố định, chia theo Trước / Trong / Sau tiệc và FOYER / BALLROOM / BOH. Người phụ trách được lấy từ trưởng nhóm, Fulltime hoặc thêm riêng vào tiệc. Chọn incharge trước khi đánh dấu đã làm. Các mục có điều kiện (sảnh 2, bàn tăng và trực sau tiệc) có thể chọn Không áp dụng; không tính là đã làm. Đổi người phụ trách của mục đã xử lý sẽ đưa mục về Chưa làm.
+
+Dữ liệu checklist nằm trong `halls/{hallId}/events/{eventId}.checklist`, tách theo ID công việc; những tiệc cũ chưa có trường này tự hiện trạng thái chưa giao. Lưu người phụ trách, tài khoản ghi nhận và thời gian máy chủ; các tài khoản có quyền sảnh hiện tại được thao tác. Cùng một công việc sửa đồng thời áp dụng giá trị ghi cuối; các công việc khác nhau lưu độc lập. Không thay đổi luật Firestore hiện hành.
+
+Xuất CSV để kiểm tra toàn bộ công việc, trạng thái và incharge. Tiến độ đã xử lý = đã làm + không áp dụng; hai số luôn hiển thị riêng.

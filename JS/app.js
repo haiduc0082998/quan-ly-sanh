@@ -475,7 +475,7 @@ $('btnAddEvent').onclick = () => {
   const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', doorDrink: 'false', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
   for (const k in HALL_NUM) f[k] = String(h[k]);
   const ref = doc(collection(db, 'halls', h.id, 'events'));
-  setDoc(ref, { f, plan: null, guest: null, createdAt: serverTimestamp(), ...stamp() }).catch(fail);
+  setDoc(ref, { f, plan: null, guest: null, checklist: { tasks: {}, people: {} }, createdAt: serverTimestamp(), ...stamp() }).catch(fail);
   location.hash = `#/sanh/${h.id}/tiec/${ref.id}`;
   focusName = true;
 };
@@ -494,6 +494,7 @@ function closeEvent() {
   openEvent.stop?.();
   Object.assign(openEvent, { hid: null, eid: null, stop: null, data: null, plan: undefined });
   guestCancelInit();
+  checkReset();
   model = selected = guest = null;
   sync.pending = false;
   showSync();
@@ -527,6 +528,7 @@ function applyEvent(s) {
     $('venue').value = halls.get(openEvent.hid)?.name || '';
     selected = null;
     guestApply(null);
+    checkReset();
     tab(false);
   }
   for (const k of FIELDS) {
@@ -541,6 +543,7 @@ function applyEvent(s) {
   }
   applyPlan();
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
+  checkApply(d.checklist, (p) => dirty.has(p));
   if (!$('guestTab').hidden && !d.guest && !first && !guestInitializing) guestInit();
   drawEventHead();
   showSync();
@@ -611,6 +614,21 @@ $('btnDemo').onclick = () => {
 
 window.onField = queue;
 window.onFields = queueFields;
+window.checklistActor = () => ({ name: me?.name || me?.email || '', email: me?.email || '' });
+window.onChecklistChange = (patch) => {
+  // A task is one atomic field; completion timestamps come from Firestore.
+  const stamped = {};
+  for (const [path, value] of Object.entries(patch)) {
+    stamped[path] = path.startsWith('checklist.tasks.') ? {
+      ...value,
+      updatedAt: serverTimestamp(),
+      resolvedAt: value.status === 'done' || value.status === 'na' ? serverTimestamp() : null,
+    } : value;
+  }
+  queueFields(stamped);
+  // Make checkmarks durable in Firestore's persistent local cache immediately.
+  flush();
+};
 window.onPlan = () => {
   queue('plan', JSON.stringify(model));
   // Giữ sơ đồ vừa xếp trên màn hình cho tới khi bản này được ghi.
@@ -721,5 +739,6 @@ $('formUser').onsubmit = async (ev) => {
     fail(e);
   }
 };
+
 
 

@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=stable-v20">
+<link rel="stylesheet" href="CSS/style.css?v=checklist-v21">
 </head>
 <body>
 <header class="top">
@@ -62,7 +62,7 @@
 
   <section id="vEvent" hidden>
     <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" id="btnDelEvent">Xóa tiệc</button></div>
-    <nav class="tabs"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button></nav>
+    <nav class="tabs"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button></nav>
 
     <div id="staffTab">
       <section class="panel controls"><h2>Thông tin sự kiện</h2><div class="fields">
@@ -102,6 +102,19 @@
       <h2 id="guestTitle"></h2><div id="guestKitchen" class="fields"></div><div id="guestTotals" class="summary"></div><div id="guestGrid"></div>
       <p class="hint">Ô trống: chưa đếm. Nhập 0 nếu không có khách. DP: bàn dự phòng chưa mở, không tính tổng.</p>
     </section>
+    <section id="checklistTab" class="panel check-panel" hidden>
+      <div class="check-heading"><div><h2>CHECKLIST TIỆC</h2><p class="hint">Giao người phụ trách trước khi đánh dấu đã làm. Mỗi công việc lưu riêng theo tiệc và ghi nhận tài khoản thực hiện.</p></div><button id="checkExportBtn" type="button" class="secondary">Xuất CSV</button></div>
+      <div id="checkSummary" class="check-summary" aria-live="polite"></div>
+      <div id="checkPhaseNav" class="check-phases" aria-label="Giai đoạn checklist"></div>
+      <div class="check-tools">
+        <div class="check-bulk"><label id="checkBulkLabel" for="checkBulkOwner">Giao các mục chưa có incharge</label><div class="check-bulk-row"><select id="checkBulkOwner"><option value="">Chọn incharge</option></select><button id="checkBulkBtn" type="button">Giao việc</button></div></div>
+        <details class="check-add"><summary>Thêm quản lý / Fulltime</summary><div class="check-add-row"><label>Họ tên<input id="checkAddName" maxlength="100" placeholder="Nhập họ tên"></label><label>Chức danh<select id="checkAddRole"><option>Quản lý</option><option>Fulltime</option></select></label><button id="checkAddBtn" type="button">Thêm</button></div><p class="hint">Danh sách lấy từ trưởng nhóm và Fulltime đã nhập. Có thể thêm người riêng cho tiệc này.</p></details>
+      </div>
+      <div class="check-filters"><label>Trạng thái<select id="checkStatusFilter"><option value="all">Tất cả</option><option value="pending">Chưa làm</option><option value="unassigned">Chưa giao</option><option value="done">Đã làm</option><option value="na">Không áp dụng</option></select></label><label>Incharge<select id="checkOwnerFilter"><option value="">Tất cả incharge</option></select></label></div>
+      <p id="checkNotice" class="notice check-notice" role="status" hidden></p>
+      <div id="checkTasks"></div>
+      <section class="check-team-summary"><h3>Tiến độ theo incharge · toàn bộ tiệc</h3><div class="check-table-wrap"><table><thead><tr><th>Incharge</th><th>Tổng mục</th><th>Đã làm</th><th>Không áp dụng</th><th>Chưa làm</th></tr></thead><tbody id="checkByOwner"></tbody></table></div></section>
+    </section>
   </section>
 </main>
 
@@ -131,11 +144,13 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="JS/phan-bo.js?v=stable-v20"></script>
-<script src="JS/dem-khach.js?v=stable-v20"></script>
-<script type="module" src="JS/app.js?v=stable-v20"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V20 · KIỂM THỬ";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script src="JS/phan-bo.js?v=checklist-v21"></script>
+<script src="JS/dem-khach.js?v=checklist-v21"></script>
+<script src="JS/checklist.js?v=checklist-v21"></script>
+<script type="module" src="JS/app.js?v=checklist-v21"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21 · CHECKLIST";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
+
 
 

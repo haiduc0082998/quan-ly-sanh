@@ -19,11 +19,16 @@ function guestNextOrder() {
 const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
 
 function tab(g) {
-  $('staffTab').hidden = g;
-  $('guestTab').hidden = !g;
-  $('tabStaff').setAttribute('aria-pressed', String(!g));
-  $('tabGuest').setAttribute('aria-pressed', String(g));
-  if (g && !guest) guestInit();
+  const section = g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
+  $('staffTab').hidden = section !== 'staff';
+  $('guestTab').hidden = section !== 'guest';
+  const checklist = $('checklistTab');
+  if (checklist) checklist.hidden = section !== 'checklist';
+  $('tabStaff').setAttribute('aria-pressed', String(section === 'staff'));
+  $('tabGuest').setAttribute('aria-pressed', String(section === 'guest'));
+  $('tabChecklist')?.setAttribute('aria-pressed', String(section === 'checklist'));
+  if (section === 'guest' && !guest) guestInit();
+  if (section === 'checklist' && typeof checkRender === 'function') checkRender();
 }
 
 function guestBlank() {
@@ -237,5 +242,6 @@ function guestCSV() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
 
 
