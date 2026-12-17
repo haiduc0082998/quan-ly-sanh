@@ -118,10 +118,11 @@ function guestUpdate() {
   $('guestStale').hidden = !stale;
   let totals = { m: 0, c: 0, done: 0, open: 0, dp: 0 },
     kitchens = new Map(),
+    shareSides = [0, 0],
     pax = num('pax');
   guest.n.forEach((n, i) => {
     let name = guestKitchenOf(i);
-    if (!kitchens.has(name)) kitchens.set(name, { m: 0, c: 0 });
+    if (!kitchens.has(name)) kitchens.set(name, { m: 0, c: 0, share: 0 });
     let k = kitchens.get(name);
     for (let j = 0; j < n; j++) {
       let t = guestCell(i, j),
@@ -137,6 +138,7 @@ function guestUpdate() {
         continue;
       }
       totals.open++;
+      if (Number(t.m) > 5) { k.share++; shareSides[i < guest.left ? 0 : 1]++; }
       if (done) totals.done++;
       for (let a of ['m', 'c']) {
         totals[a] += t[a] || 0;
@@ -144,9 +146,18 @@ function guestUpdate() {
       }
     }
   });
+  const f2 = kitchens.get('F2') || {m:0,c:0,share:0};
+  const f3 = kitchens.get('F3') || {m:0,c:0,share:0};
+  const m = f2.m + f3.m, c = f2.c + f3.c;
   $('guestTotals').innerHTML =
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;align-items:start">' +
+    '<div>' +
     `<b>MẶN ${totals.m} · CHAY ${totals.c} · TỔNG ${totals.m + totals.c}</b><br>Đã đếm đủ: ${totals.done}/${totals.open} bàn · DP chưa mở: ${totals.dp}<br>` +
-    [...kitchens].map(([k, v]) => `BẾP ${esc(k)}: ${v.m} mặn · ${v.c} chay · Tổng ${v.m + v.c}`).join('<br>');
+    [...kitchens].map(([k,v]) => `BẾP ${esc(k)}: ${v.m} mặn · ${v.c} chay · Tổng ${v.m+v.c}`).join('<br>') +
+    `<br><b>F2 + F3: ${m} mặn · ${c} chay · TỔNG ${m+c}</b></div>` +
+    '<div style="border:1px solid #b5c6d4;border-radius:6px;padding:8px 12px;background:#f5f9fc">' +
+    `<b>ĐẾM BÀN SHARE</b><br>BẾP F3: ${f3.share} bàn · BẾP F2: ${f2.share} bàn<br>TRÁI: ${shareSides[0]} bàn · PHẢI: ${shareSides[1]} bàn<br><b style="font-size:1.25em">TỔNG HAI BÊN: ${shareSides[0]+shareSides[1]} BÀN</b><br><small>F2 + F3: ${f2.share+f3.share} bàn · Từ 6 khách mặn/bàn</small></div></div>`;
+
 }
 
 function guestCSV() {
