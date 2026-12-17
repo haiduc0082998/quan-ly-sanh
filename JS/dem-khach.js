@@ -130,9 +130,9 @@ function guestUpdate() {
         done = t.m != null && t.c != null,
         some = t.m != null || t.c != null,
         el = $('gc' + i + '_' + j);
-      el.dataset.state = t.dp ? 'reserve' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
+      el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
       el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = !!t.dp));
-      $('gt' + i + '_' + j).textContent = t.dp ? 'Chưa mở' : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
+      $('gt' + i + '_' + j).textContent = t.dp ? 'Chưa mở' : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
       if (t.dp) {
         totals.dp++;
         continue;
