@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=reserve-order-v19">
+<link rel="stylesheet" href="CSS/style.css?v=stable-v20">
 </head>
 <body>
 <header class="top">
@@ -77,7 +77,7 @@
       </div></section>
       <section class="panel controls"><h2>Cấu hình layout</h2><div class="fields">
         <label>Dãy bàn (| chia catwalk)<input id="layout"></label>
-        <label>Bar<input id="bar" type="number" min="0" max="3"></label>
+        <label>Bar<input id="bar" type="number" min="0" max="4"></label>
         <label>Đầu băng chuyền<input id="belt" type="number" min="0" max="2"></label>
         <label>Đầu lau mâm<input id="wash" type="number" min="0" max="2"></label>
         <label>Menu đặc biệt<input id="special" type="number" min="0"></label>
@@ -114,7 +114,7 @@
       <label class="wide">Dãy bàn (| chia catwalk)<input id="h_layout"></label>
       <div class="wide" id="h_preview"></div>
       <label>Khách / bàn<input id="h_pax" type="number" min="1" max="50"></label>
-      <label>Bar<input id="h_bar" type="number" min="0" max="3"></label>
+      <label>Bar<input id="h_bar" type="number" min="0" max="4"></label>
       <label>Đầu băng chuyền<input id="h_belt" type="number" min="0" max="2"></label>
       <label>Đầu lau mâm<input id="h_wash" type="number" min="0" max="2"></label>
       <label>Menu đặc biệt<input id="h_special" type="number" min="0" max="20"></label>
@@ -131,10 +131,11 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="JS/phan-bo.js?v=print-layout-v15"></script>
-<script src="JS/dem-khach.js?v=reserve-order-v19"></script>
-<script type="module" src="JS/app.js?v=reserve-order-v19"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V19 · BÀN TĂNG";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script src="JS/phan-bo.js?v=stable-v20"></script>
+<script src="JS/dem-khach.js?v=stable-v20"></script>
+<script type="module" src="JS/app.js?v=stable-v20"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V20 · KIỂM THỬ";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
+
 

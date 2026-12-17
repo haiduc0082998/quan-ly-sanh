@@ -1,6 +1,7 @@
 // Đếm khách. Mỗi ô được lưu riêng nên nhiều máy đếm cùng lúc không ghi đè nhau.
 // guest = { n: [số bàn từng dãy], left: số dãy bên trái, k: {dãy: bếp}, t: {"dãy_bàn": {m, c, dp, dpOrder}} }
-let guest = null;
+let guest = null, guestInitializing = false, guestInitToken = 0;
+function guestCancelInit(){guestInitToken++;guestInitializing=false;}
 
 const guestCell = (i, j) => guest.t[i + '_' + j] || { m: null, c: null, dp: false, dpOrder: 0 };
 
@@ -34,23 +35,30 @@ function guestSame(a, b) {
   return !!a && !!b && a.left === b.left && a.n.join() === b.n.join();
 }
 
-function guestInit() {
+async function guestInit() {
+  if(guestInitializing)return;
+  let old=guest,token=++guestInitToken;
   try {
-    let fresh = guestBlank();
-    if (guestSame(guest, fresh)) return guestRender();
-    let counted = guest && Object.values(guest.t).some((t) => t.m != null || t.c != null || t.dp);
-    if (counted && !confirm('Layout đã đổi. Số khách đã đếm sẽ bị xóa trên mọi thiết bị để dùng sơ đồ mới. Tiếp tục?')) return;
-    let replace = !!guest;
-    guest = fresh;
-    guestRender();
-    window.onGuestInit?.(fresh, replace);
-  } catch (e) {
-    alert(e.message);
+    const fresh=guestBlank();
+    if(guestSame(old,fresh))return guestRender();
+    const counted=old&&Object.values(old.t).some(t=>t.m!=null||t.c!=null||t.dp);
+    if(counted&&!confirm('Layout đã đổi. Số khách đã đếm sẽ bị xóa trên mọi thiết bị để dùng sơ đồ mới. Tiếp tục?'))return;
+    guestInitializing=true;guest=fresh;guestRender();
+    // Wait for initial document/transaction BEFORE letting cells write nested fields.
+    const saved=await window.onGuestInit?.(fresh,!!old);
+    if(token!==guestInitToken)return;
+    guest=saved||fresh;
+    guestInitializing=false;guestRender();
+  } catch(e) {
+    if(token!==guestInitToken)return;
+    guestInitializing=false;guest=old;
+    if(old)guestRender();else guestApply(null);
+    alert(e.message||'Không thể chuẩn bị sơ đồ đếm khách. Hãy thử lại.');
   }
 }
-
 // Nhận số liệu từ máy khác. busy(path) = ô đang gõ dở trên máy này, không đè lên.
-function guestApply(g, busy) {
+function guestApply(g, busy = () => false) {
+  if(guestInitializing)return;
   let old = guest;
   guest = g;
   if (!g) {
@@ -107,6 +115,7 @@ function guestRender() {
 }
 
 function guestSet(i, j, a, v) {
+  if(guestInitializing||!guest)return;
   const id = i + '_' + j;
   const prev = guestCell(i, j);
   const path = `guest.t.${id}`;
@@ -134,6 +143,7 @@ function guestEdit(i, j, a, el) {
 }
 
 function guestKitchenEdit(i, el) {
+  if(guestInitializing||!guest)return;
   let v = el.value.trim() || 'Chưa chọn';
   el.value = guest.k[i] = v;
   guestUpdate();
@@ -176,7 +186,9 @@ function guestUpdate() {
         some = t.m != null || t.c != null,
         el = $('gc' + i + '_' + j);
       el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
-      el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = !!t.dp));
+      el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = guestInitializing || !!t.dp));
+      $('gd'+i+'_'+j).disabled=guestInitializing;
+      $('gk'+i).disabled=guestInitializing;
       $('gt' + i + '_' + j).textContent = t.dp ? reserveRanks.get(i + '_' + j) : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
       if (t.dp) {
         totals.dp++;
@@ -195,6 +207,7 @@ function guestUpdate() {
   const f3 = kitchens.get('F3') || {m:0,c:0,share:0};
   const m = f2.m + f3.m, c = f2.c + f3.c;
   $('guestTotals').innerHTML =
+    (guestInitializing ? '<p class="notice" role="status">Đang chuẩn bị sơ đồ, vui lòng chờ kết nối lưu xong…</p>' : '') +
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;align-items:start">' +
     '<div>' +
     `<b>MẶN ${totals.m} · CHAY ${totals.c} · TỔNG ${totals.m + totals.c}</b><br>Đã đếm đủ: ${totals.done}/${totals.open} bàn · DP chưa mở: ${totals.dp}<br>` +
@@ -224,4 +237,5 @@ function guestCSV() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
 

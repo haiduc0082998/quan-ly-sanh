@@ -16,7 +16,7 @@ const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 
 const PAGE = 100;
 const FIELDS = ids.filter((k) => k !== 'venue');
-const HALL_NUM = { pax: [1, 50, 10], bar: [0, 3, 2], belt: [0, 2, 1], wash: [0, 2, 1], special: [0, 20, 1], care: [0, 20, 0] };
+const HALL_NUM = { pax: [1, 50, 10], bar: [0, 4, 2], belt: [0, 2, 1], wash: [0, 2, 1], special: [0, 20, 1], care: [0, 20, 0] };
 
 let me = null; // { email, name, role, halls }
 let halls = new Map();
@@ -493,6 +493,7 @@ function closeEvent() {
   flush();
   openEvent.stop?.();
   Object.assign(openEvent, { hid: null, eid: null, stop: null, data: null, plan: undefined });
+  guestCancelInit();
   model = selected = guest = null;
   sync.pending = false;
   showSync();
@@ -540,7 +541,7 @@ function applyEvent(s) {
   }
   applyPlan();
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
-  if (!$('guestTab').hidden && !d.guest && !first) guestInit();
+  if (!$('guestTab').hidden && !d.guest && !first && !guestInitializing) guestInit();
   drawEventHead();
   showSync();
   if (first) {
@@ -616,14 +617,18 @@ window.onPlan = () => {
   flush();
 };
 window.onGuestInit = (g, replace) => {
+  if(!openEvent.eid)return Promise.reject(Error('Chưa mở tiệc.'));
   const ref = eventRef(openEvent.hid, openEvent.eid);
-  for (const p of [...dirty.keys()]) if (p.startsWith('guest.')) dirty.delete(p);
-  if (replace) return updateDoc(ref, { guest: g, ...stamp() }).catch(fail);
-  // Hai máy cùng mở lần đầu: chỉ máy đầu tiên tạo bảng.
-  runTransaction(db, async (tx) => {
-    const s = await tx.get(ref);
-    if (s.exists() && !s.data().guest) tx.update(ref, { guest: g, ...stamp() });
-  }).catch(fail);
+  // Save previously edited cells first; the following transaction reads the latest data.
+  flush();
+  return runTransaction(db, async (tx) => {
+    const s=await tx.get(ref);
+    if(!s.exists())throw Error('Tiệc không còn tồn tại.');
+    const existing=s.data().guest;
+    if(existing&&!replace)return existing;
+    tx.update(ref,{guest:g,...stamp()});
+    return g;
+  });
 };
 // Đổi chỗ chạy trên bản mới nhất của máy chủ để hai người đổi cùng lúc không làm mất hay trùng nhân sự.
 window.onSwap = (from, to, expect) => {
@@ -716,4 +721,5 @@ $('formUser').onsubmit = async (ev) => {
     fail(e);
   }
 };
+
 

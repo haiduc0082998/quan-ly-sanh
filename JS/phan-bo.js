@@ -92,6 +92,12 @@ function generate() {
   if (model?.edited && !confirm('Sơ đồ đang có vị trí đổi tay. Xếp lại sẽ bỏ các thay đổi đó. Tiếp tục?')) return;
   try {
     let sides = parseLayout($('layout').value);
+    const maxTables=sides.flat().reduce((a,b)=>a+b,0);
+    const limits={pax:[1,50],bar:[0,4],belt:[0,2],wash:[0,2],special:[0,20],care:[0,20],reserve:[0,maxTables]};
+    for(const [key,[min,max]] of Object.entries(limits)){
+      const value=Number($(key).value);
+      if(!Number.isInteger(value)||value<min||value>max)throw Error(key+': nhập số nguyên từ '+min+' đến '+max+'.');
+    }
     let people = [],
       seen = new Set(),
       warnings = [];
@@ -571,6 +577,7 @@ function swapIn(m, from, id) {
     a.p = bp;
     b.p = ap;
   }
+  if(m.doorSlots) refreshDoorWarnings(m);
 }
 function render() {
   if (!model) {
@@ -700,36 +707,40 @@ function doorDefinitions(m){
  if(m.drinkService)for(let i=1;i<=m.lanes.length;i+=2)defs.push({key:'drink-'+i,role:'drink',side:'',label:'RÓT RƯỢU, NƯỚC D'+i+'–'+Math.min(m.lanes.length,i+1)});
  return defs;
 }
+function doorSlotEligible(p,slot,m=model){
+ return doorEligible(p,slot.role,m)&&(slot.role!=='greeting'||(Number(slot.key.split('-').at(-1))<=2?p.old===true:p.level==='C'));
+}
+function refreshDoorWarnings(m){
+ m.warnings=m.warnings.filter(w=>!w.startsWith('Thiếu nhân sự đón khách')&&!w.startsWith('Thiếu nhân sự mở cửa làm lễ')&&!w.startsWith('Thiếu nhân sự ĐÓN KHÁCH')&&!w.startsWith('Thiếu nhân sự MỞ CỬA LÀM LỄ')&&!w.startsWith('Thiếu nhân sự RÓT RƯỢU')&&!w.startsWith('Kiêm nhiệm không hợp lệ:'));
+ const occupied=new Set();
+ for(const slot of m.doorSlots||[]){
+  if(!slot.p){m.warnings.push('Thiếu nhân sự '+slot.label+' ('+slot.side+'); không thay bằng người sai điều kiện.');continue;}
+  if(!doorSlotEligible(slot.p,slot,m)||occupied.has(slot.p.name))m.warnings.push('Kiêm nhiệm không hợp lệ: '+slot.label+' – '+slot.p.name+'; hãy kiểm tra và chọn lại.');
+  occupied.add(slot.p.name);
+  slot.kiêm=slot.role!=='drink'||m.slots.some(x=>x.p?.name===slot.p.name);
+ }
+}
 function fillDoorPositions(){
  if(!model){alert('Bạn cần bấm XẾP SƠ ĐỒ trước.');return;}
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
  const primary=model.slots.filter(s=>s.p).map(s=>s.p);
- const pool=[...new Map([...primary,...model.unused].map(p=>[p.name,p])).values()];
+ const pool=[...new Map([...primary,...model.unused].map(p=>[p.name,p])).values()].filter(p=>p.sex==='M'||p.sex==='F');
  const used=new Set();
- const defs=doorDefinitions(model);
- model.doorSlots=defs.map(d=>({...d,p:null,locked:false,kiêm:d.role!=='drink'}));
- const take=(slot,test)=>{
-  const prev=old.get(slot.key);
-  const eligible=p=>p&&!used.has(p.name)&&doorEligible(p,slot.role,model)&&test(p);
-  let p=prev?.locked&&eligible(prev.p)?prev.p:null;
-  if(!p){
-   const list=pool.filter(eligible).sort((a,b)=>{
-    const score=x=>(primary.some(y=>y.name===x.name)?0:20)+x.rank;
-    return score(a)-score(b);
-   });
-   p=list[0]||null;
-  }
-  if(p){slot.p=p;slot.locked=!!(prev?.locked&&prev.p?.name===p.name);used.add(p.name);}
- };
- const greeting=model.doorSlots.filter(s=>s.role==='greeting');
- // Exactly two experienced (FULL/5H/A/B/SV) and two C, never mix gender.
- greeting.slice(0,2).forEach(s=>take(s,p=>p.sex==='F'&&p.level!=='C'));
- greeting.slice(2,4).forEach(s=>take(s,p=>p.sex==='F'&&p.level==='C'));
- model.doorSlots.filter(s=>s.role==='ceremony').forEach(s=>take(s,p=>p.sex==='M'));
- model.doorSlots.filter(s=>s.role==='drink').forEach(s=>take(s,()=>true));
- model.warnings=model.warnings.filter(w=>!w.startsWith('Thiếu nhân sự đón khách')&&!w.startsWith('Thiếu nhân sự mở cửa làm lễ'));
- for(const s of model.doorSlots.filter(s=>!s.p&&s.role!=='drink'))model.warnings.push('Thiếu nhân sự '+s.label+' ('+s.side+'); không thay bằng nhân sự sai giới tính hoặc sai hạng.');
+ model.doorSlots=doorDefinitions(model).map(d=>({...d,p:null,locked:false,kiêm:false}));
+ // Hold every valid manual lock BEFORE finding candidates for unlocked positions.
+ for(const slot of model.doorSlots){
+  const prev=old.get(slot.key),p=pool.find(x=>x.name===prev?.p?.name);
+  if(prev?.locked&&p&&!used.has(p.name)&&doorSlotEligible(p,slot,model)){slot.p=p;slot.locked=true;used.add(p.name);}
+ }
+ for(const slot of model.doorSlots.filter(x=>!x.p)){
+  const list=pool.filter(p=>!used.has(p.name)&&doorSlotEligible(p,slot,model)).sort((a,b)=>{
+   const score=x=>(primary.some(y=>y.name===x.name)?0:20)+(x.rank??99);
+   return score(a)-score(b)||a.name.localeCompare(b.name,'vi');
+  });
+  if(list.length){slot.p=list[0];used.add(slot.p.name);}
+ }
+ refreshDoorWarnings(model);
  model.edited=true;render();window.onPlan?.();
 }
 function assignDoor(key,value){
@@ -738,17 +749,17 @@ function assignDoor(key,value){
  if(!slot)return;
  const pool=[...model.unused,...model.slots.filter(x=>x.p).map(x=>x.p)];
  const person=pool.find(p=>p.name===value);
- const valid=p=>doorEligible(p,slot.role,model)&&(slot.role!=='greeting'||((Number(slot.key.split('-').at(-1))<=2)===(p.level!=='C')));
- if(value&&(!person||!valid(person)))return alert('Không đúng giới tính, hạng hoặc vị trí đang phụ trách băng chuyền/lau mâm.');
+ const valid=p=>doorSlotEligible(p,slot,model);
+ if(value&&(!person||!valid(person))){alert('Không đúng giới tính, hạng hoặc vị trí đang phụ trách băng chuyền/lau mâm.');render();return;}
  const other=model.doorSlots.find(x=>x!==slot&&x.p?.name===value);
  if(other){
-   if(!slot.p||!valid(slot.p)||!doorEligible(slot.p,other.role,model)||
-      (other.role==='greeting'&&((Number(other.key.split('-').at(-1))<=2)!==(slot.p.level!=='C'))))
-     return alert('Nhân viên đã có nhiệm vụ cửa khác. Hãy chọn người chưa được phân công hoặc đổi vị trí phù hợp.');
+   if(!slot.p||!doorSlotEligible(slot.p,other,model)){
+     alert('Nhân viên đã có nhiệm vụ cửa khác. Hãy chọn người chưa được phân công hoặc đổi vị trí phù hợp.');render();return;
+   }
    other.p=slot.p;other.locked=true;
  }
  slot.p=value?person:null;
- slot.kiêm=slot.role!=='drink';slot.locked=!!slot.p;
+ slot.locked=!!slot.p;refreshDoorWarnings(model);
  model.edited=true;render();window.onPlan?.();
 }
 function toggleDoorLock(key){
@@ -756,11 +767,13 @@ function toggleDoorLock(key){
  s.locked=!s.locked;model.edited=true;render();window.onPlan?.();
 }
 function doorStaffSelector(s,m){
- const people=[...new Map([...m.slots.filter(x=>x.p).map(x=>x.p),...m.unused].filter(p=>doorEligible(p,s.role,m)).filter(p=>s.role!=='greeting'||((Number(s.key.split('-').at(-1))<=2)===(p.level!=='C'))).map(p=>[p.name,p])).values()];
+ const people=[...new Map([...m.slots.filter(x=>x.p).map(x=>x.p),...m.unused].filter(p=>doorSlotEligible(p,s,m)).map(p=>[p.name,p])).values()];
+ const invalid=s.p&&!people.some(p=>p.name===s.p.name)?'<option selected value="'+esc(s.p.name)+'">'+esc(s.p.name+' – CẦN KIỂM TRA')+'</option>':'';
  const opts=people.map(p=>'<option value="'+esc(p.name)+'" '+(s.p?.name===p.name?'selected':'')+'>'+esc(p.name+' – '+p.level)+'</option>').join('');
- return '<select class="door-staff-select" aria-label="'+esc(s.label)+'" onchange="assignDoor(\''+s.key+'\',this.value)"><option value="">— CHỌN NHÂN SỰ —</option>'+opts+'</select>';
+ return '<select class="door-staff-select" aria-label="'+esc(s.label)+'" onchange="assignDoor(\''+s.key+'\',this.value)"><option value="">— CHỌN NHÂN SỰ —</option>'+invalid+opts+'</select>';
 }
 function renderDoorPositions(m){
- const slots=(m.doorSlots||[]).filter(s=>s.role!=='drink');
+ const slots=(m.doorSlots||[]);
  return '<section class="door-positions"><div class="door-head"><h3>THAY ĐỔI NHÂN SỰ KIÊM NHIỆM</h3><button type="button" onclick="fillDoorPositions()">XẾP LẠI (GIỮ TÊN ĐÃ CHỐT)</button></div><div class="door-edit-grid">'+slots.map(s=>'<div class="door-edit-row"><b>'+esc(s.label)+'</b>'+doorStaffSelector(s,m)+'</div>').join('')+'</div></section>';
 }
+

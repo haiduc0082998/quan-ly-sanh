@@ -24,8 +24,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Test guest reserve numbering
-        run: node --test tests/guest-reserve.test.cjs
+      - name: Check JavaScript syntax
+        run: |
+          for file in JS/*.js JS/*.mjs; do node --check "$file" || exit 1; done
+
+      - name: Test all allocation and guest workflows
+        run: node --test tests/*.test.*
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -41,3 +45,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+

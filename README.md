@@ -39,3 +39,11 @@ LUNA ; 4-5-4 | 4-5-4
 - `firestore.rules`: luật phân quyền trên máy chủ
 
 Dữ liệu: `users/{email}`, `halls/{sảnh}`, `halls/{sảnh}/events/{tiệc}`.
+
+
+## V20 — kiểm tra trước triển khai
+
+- Sơ đồ chính hỗ trợ 0–4 bar; giữ quy tắc nhân sự cửa hiện hành (4 nữ đón khách, 2 nam mở cửa làm lễ).
+- Module đếm khách chờ xác nhận tạo sơ đồ trước khi cho nhập, và giữ thứ tự DP khi tải lại.
+- Module riêng [Tự phân bổ thử nghiệm](./auto-allocation.html) theo đặc tả 8 ô cửa, lưu nháp trên **thiết bị**, không dùng thay module chính. Các quy tắc tạm, điểm danh/lịch sử và chốt liên thiết bị chưa được xác nhận triển khai sản xuất.
+- Chạy kiểm thử: `node --test tests/*.test.*`. Công việc GitHub Pages kiểm tra cú pháp và toàn bộ các bài test trước triển khai.

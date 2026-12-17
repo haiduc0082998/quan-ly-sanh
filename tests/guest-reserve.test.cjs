@@ -94,3 +94,33 @@ test('rendered controls and CSV expose the same reserve number', async () => {
   assert.match(csv, /"1","1","F3","","","","Tăng 02"/);
   assert.match(csv, /"2","2","F2","","","","Tăng 01"/);
 });
+
+
+test('new guest grid blocks early clicks until persistence has completed', async () => {
+  const {run, el, ctx, writes}=fixture();
+  let finish;
+  ctx.window.onGuestInit=()=>new Promise(r=>finish=r);
+  run('guest = null');
+  const pending=run('guestInit()');
+  assert.equal(el('gd0_0').disabled,true);
+  run("guestSet(0,0,'dp',true)");
+  assert.equal(writes.length,0);
+  finish();
+  await pending;
+  assert.equal(el('gd0_0').disabled,false);
+  run("guestSet(0,0,'dp',true)");
+  assert.equal(el('gt0_0').textContent,'Tăng 01');
+  assert.equal(writes.length,1);
+});
+
+test('late init cannot overwrite another event after navigation', async () => {
+  const {run, ctx, state}=fixture();
+  let finish;
+  ctx.window.onGuestInit=()=>new Promise(r=>finish=r);
+  run('guest = null');
+  const pending=run('guestInit()');
+  run("guestCancelInit(); guest=null; guestApply({n:[3,3],left:1,k:{},t:{}},()=>false)");
+  finish({n:[2,2],left:1,k:{},t:{}});
+  await pending;
+  assert.deepEqual(state().n,[3,3]);
+});

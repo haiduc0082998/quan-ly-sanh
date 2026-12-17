@@ -1,8 +1,8 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tự phân bổ nhân sự – WP SMART F&B</title><link rel="stylesheet" href="CSS/auto-allocation.css"></head><body>
-<header><a href="./">← WP SMART F&B</a><h1>Tự động phân bổ nhân sự tiệc</h1><span id="status">Bản thử nghiệm</span></header>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tự phân bổ nhân sự – WP SMART F&B</title><link rel="stylesheet" href="CSS/auto-allocation.css?v=20"></head><body>
+<header><a href="./">← WP SMART F&B</a><h1>Tự động phân bổ nhân sự tiệc</h1><span id="status">Bản thử nghiệm · V20</span></header>
 <main><section class="panel"><h2>Thông tin tiệc</h2><div class="fields">
 <label>Tên tiệc<input id="name" value="Tiệc mẫu"></label><label>Ngày<input id="date" type="date"></label>
-<label>Số bàn<input id="tables" type="number" min="1" value="10"></label><label>Số dãy<input id="rows" type="number" min="1" value="4"></label>
+<label>Số bàn<input id="tables" type="number" min="1" max="900" value="10"></label><label>Số dãy<input id="rows" type="number" min="1" max="30" value="4"></label>
 <label>Kiểu phục vụ<select id="menu"><option>Portion</option><option>Share</option></select></label>
 <label class="check"><input id="drinks" type="checkbox" checked> Phục vụ rượu, nước</label></div>
 <p id="counts"></p></section>
@@ -19,4 +19,4 @@ C2;Nhân viên C2;Nữ;C;Có
 C3;Nhân viên C3;Nữ;C;Có
 C4;Nhân viên C4;Nữ;C;Có</textarea></section>
 <section class="panel"><div class="actions"><button id="run">Tự động phân bổ</button><button id="finalize">Chốt</button><button id="reopen">Mở chốt</button><button id="export">Xuất ảnh</button><button id="reset">Xóa bản nháp</button></div><p id="notice" role="status"></p><h2 id="summary">Bảng phân bổ</h2><div id="board"></div></section></main>
-<script type="module" src="JS/auto-allocation-ui.mjs"></script></body></html>
+<script type="module" src="JS/auto-allocation-ui.mjs?v=20"></script></body></html>
