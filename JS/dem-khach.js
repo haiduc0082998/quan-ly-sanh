@@ -1,8 +1,20 @@
 // Đếm khách. Mỗi ô được lưu riêng nên nhiều máy đếm cùng lúc không ghi đè nhau.
-// guest = { n: [số bàn từng dãy], left: số dãy bên trái, k: {dãy: bếp}, t: {"dãy_bàn": {m, c, dp}} }
+// guest = { n: [số bàn từng dãy], left: số dãy bên trái, k: {dãy: bếp}, t: {"dãy_bàn": {m, c, dp, dpOrder}} }
 let guest = null;
 
-const guestCell = (i, j) => guest.t[i + '_' + j] || { m: null, c: null, dp: false };
+const guestCell = (i, j) => guest.t[i + '_' + j] || { m: null, c: null, dp: false, dpOrder: 0 };
+
+// dp=true vẫn là bàn dự phòng chưa mở; dpOrder chỉ lưu thứ tự đánh dấu.
+// Dữ liệu cũ chưa có thứ tự được xếp trước, theo vị trí bàn trên sơ đồ.
+function guestOrder(t) {
+  const order = Number(t?.dpOrder);
+  return Number.isFinite(order) && order > 0 ? order : 0;
+}
+function guestNextOrder() {
+  let max = 0;
+  for (const t of Object.values(guest.t)) if (t.dp) max = Math.max(max, guestOrder(t));
+  return Math.max(Date.now(), max + 1);
+}
 const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
 
 function tab(g) {
@@ -53,7 +65,12 @@ function guestApply(g, busy) {
     for (let j = 0; j < n; j++) {
       let id = i + '_' + j,
         t = { ...guestCell(i, j) };
-      for (let a of ['m', 'c', 'dp', 'dpOrder']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
+      for (const a of ['m', 'c']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
+      // Trạng thái DP và thứ tự là một cặp, không lấy nửa cũ nửa mới.
+      if (busy(`guest.t.${id}.dp`) || busy(`guest.t.${id}.dpOrder`)) {
+        t.dp = !!old.t[id]?.dp;
+        t.dpOrder = guestOrder(old.t[id]);
+      }
       g.t[id] = t;
       for (let a of ['m', 'c']) {
         let el = $('gi' + a + id),
@@ -82,7 +99,7 @@ function guestRender() {
         id = i + '_' + j,
         box = (a, label) =>
           `<label>${label}<input id="gi${a}${id}" type="number" inputmode="numeric" min="0" step="1" value="${t[a] ?? ''}" oninput="guestEdit(${i},${j},'${a}',this)"></label>`;
-      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> <span id="gdl${id}">DP chưa mở</span></label><small id="gt${id}"></small></div>`;
+      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
     }
   });
   $('guestGrid').innerHTML = h + '</div>';
@@ -90,16 +107,24 @@ function guestRender() {
 }
 
 function guestSet(i, j, a, v) {
-  if(a === 'dp') {
-    const id = i + '_' + j;
-    const order = v ? Math.max(Date.now(), ...Object.values(guest.t).map(t => Number(t.dpOrder || 0)+1)) : 0;
-    guest.t[id] = {...guestCell(i,j), dpOrder:order};
-
+  const id = i + '_' + j;
+  const prev = guestCell(i, j);
+  const path = `guest.t.${id}`;
+  if (a === 'dp') {
+    v = !!v;
+    if (!!prev.dp === v) return;
+    const order = v ? guestNextOrder() : 0;
+    guest.t[id] = { ...prev, dp: v, dpOrder: order };
+    guestUpdate();
+    // Ghi hai trường cùng một lần; vẫn tương thích app.js cũ.
+    const patch = { [path + '.dp']: v, [path + '.dpOrder']: order };
+    if (window.onFields) window.onFields(patch);
+    else for (const [p, value] of Object.entries(patch)) window.onField?.(p, value);
+    return;
   }
-  guest.t[i + '_' + j] = { ...guestCell(i, j), [a]: v };
+  guest.t[id] = { ...prev, [a]: v };
   guestUpdate();
-  if(a === 'dp') window.onField?.(`guest.t.${i}_${j}.dpOrder`, guestCell(i,j).dpOrder);
-  window.onField?.(`guest.t.${i}_${j}.${a}`, v);
+  window.onField?.(path + '.' + a, v);
 }
 
 function guestEdit(i, j, a, el) {
@@ -116,10 +141,16 @@ function guestKitchenEdit(i, el) {
 }
 
 function guestReserveRanks() {
-  const ids = [];
-  guest.n.forEach((n,i)=>{for(let j=0;j<n;j++)if(guestCell(i,j).dp)ids.push(i+'_'+j)});
-  ids.sort((a,b)=>(Number(guest.t[a]?.dpOrder)||0)-(Number(guest.t[b]?.dpOrder)||0));
-  return new Map(ids.map((id,i)=>[id,'Tăng '+String(i+1).padStart(2,'0')]));
+  const rows = [];
+  guest.n.forEach((n, i) => {
+    for (let j = 0; j < n; j++) {
+      const t = guestCell(i, j);
+      if (t.dp) rows.push({ id: i + '_' + j, i, j, order: guestOrder(t) });
+    }
+  });
+  // Dùng vị trí làm tiêu chí phụ nếu hai thiết bị ghi cùng một mốc thời gian.
+  rows.sort((a, b) => a.order - b.order || a.i - b.i || a.j - b.j);
+  return new Map(rows.map(({ id }, i) => [id, 'Tăng ' + String(i + 1).padStart(2, '0')]));
 }
 function guestUpdate() {
   if (!guest) return;
@@ -146,8 +177,7 @@ function guestUpdate() {
         el = $('gc' + i + '_' + j);
       el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
       el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = !!t.dp));
-      $('gt' + i + '_' + j).textContent = t.dp ? reserveRanks.get(i+'_'+j) : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
-      $('gdl'+i+'_'+j).textContent = t.dp ? reserveRanks.get(i+'_'+j) : 'DP chưa mở';
+      $('gt' + i + '_' + j).textContent = t.dp ? reserveRanks.get(i + '_' + j) : sum >= 11 ? 'Tổng: ' + sum + ' · CẢNH BÁO 11+ PAX' + (done ? '' : ' · Chưa đủ dữ liệu') : done ? 'Tổng: ' + sum : 'Chưa đủ dữ liệu';
       if (t.dp) {
         totals.dp++;
         continue;
@@ -194,3 +224,4 @@ function guestCSV() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
