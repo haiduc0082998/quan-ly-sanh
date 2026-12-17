@@ -86,3 +86,20 @@ test('third tab opens without initializing guest; previous tabs still work',()=>
   run('tab(false)');assert.equal(el('staffTab').hidden,false);assert.equal(el('checklistTab').hidden,true);
   run("guest={};tab(true)");assert.equal(el('guestTab').hidden,false);assert.equal(el('checklistTab').hidden,true);
 });
+test('event list shortcut opens checklist for the selected event, normal links keep staff default',()=>{
+ const {run,ctx,el}=fixture();
+ const app=src('app.js');
+ vm.runInContext(src('dem-khach.js'),ctx);
+ vm.runInContext(app.slice(app.indexOf('function readRoute()'),app.indexOf("addEventListener('hashchange'")),ctx);
+ ctx.location={hash:'#/sanh/felix/tiec/event1/checklist'};
+ assert.equal(run('readRoute().checklist'),true);
+ assert.equal(run('readRoute().eid'),'event1');
+ const open=app.match(/tab\(route\.checklist[^;]+;/)[0];
+ run('let route=readRoute();'+open);
+ assert.equal(el('checklistTab').hidden,false);
+ ctx.location.hash='#/sanh/felix/tiec/event1';
+ run('route=readRoute();'+open);
+ assert.equal(el('staffTab').hidden,false);
+ assert.equal(el('checklistTab').hidden,true);
+ assert.match(app,/class="event-check" href="\$\{esc\(url\)\}\/checklist"/);
+});

@@ -93,7 +93,7 @@ let route = { hid: null, eid: null, page: 'home' };
 function readRoute() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
   if (p[0] === 'phan-quyen') return { page: 'users', hid: null, eid: null };
-  if (p[0] === 'sanh' && p[1]) return { page: p[2] === 'tiec' && p[3] ? 'event' : 'hall', hid: p[1], eid: p[3] || null };
+  if (p[0] === 'sanh' && p[1]) return { page: p[2] === 'tiec' && p[3] ? 'event' : 'hall', hid: p[1], eid: p[3] || null, checklist: p[4] === 'checklist' };
   return { page: 'home', hid: null, eid: null };
 }
 addEventListener('hashchange', go);
@@ -460,7 +460,11 @@ function listenEvents() {
       q.docs
         .map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (b.f.date + b.f.time).localeCompare(a.f.date + a.f.time))
-        .map((e) => `<a class="item" href="#/sanh/${hid}/tiec/${e.id}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small>${e.plan ? 'Đã xếp sơ đồ' : 'Chưa xếp sơ đồ'}</small></a>`)
+        .map((e) => {
+          const url = '#/sanh/' + hid + '/tiec/' + e.id;
+          const stats = checkStats(CHECK_TASKS, {tasks:e.checklist?.tasks || {}});
+          return `<div class="event-entry"><a class="item" href="${esc(url)}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small>${e.plan ? 'Đã xếp sơ đồ' : 'Chưa xếp sơ đồ'}</small></a><a class="event-check" href="${esc(url)}/checklist">Checklist <span>${stats.resolved}/${stats.total}</span></a></div>`;
+        })
         .join('') || '<div class="empty"><b>Chưa có tiệc nào trong sảnh này.</b><br>Bấm “Tạo tiệc mới” để bắt đầu.</div>';
   }, (e) => {
     if (e.code !== 'permission-denied') fail(e);
@@ -529,7 +533,7 @@ function applyEvent(s) {
     selected = null;
     guestApply(null);
     checkReset();
-    tab(false);
+    tab(route.checklist ? 'checklist' : false);
   }
   for (const k of FIELDS) {
     if (!first && dirty.has('f.' + k)) continue;
