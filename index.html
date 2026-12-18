@@ -31,6 +31,7 @@
 
 <main>
   <p id="auditSetup" class="notice" hidden>Chưa bật Firestore Rules V21.5. Hãy Publish Rules mới để bảo vệ quyền xóa và kích hoạt nhật ký.</p>
+  <p id="viewerNote" class="notice" hidden>Developer Viewer · Chỉ xem dữ liệu, không thể thay đổi.</p>
   <section id="vLoading" class="center"><p>Đang mở…</p></section>
 
   <section id="vLogin" class="center" hidden>
@@ -69,6 +70,7 @@
       <label>Thao tác<select id="auditAction"><option value="">Tất cả</option><option value="login">Đăng nhập</option><option value="hall.create">Tạo sảnh</option><option value="hall.update">Sửa sảnh</option><option value="hall.delete">Xóa sảnh</option><option value="event.create">Tạo tiệc</option><option value="event.update">Cập nhật tiệc</option><option value="event.delete">Xóa tiệc</option><option value="user.create">Thêm tài khoản</option><option value="user.update">Phân quyền</option><option value="user.delete">Xóa tài khoản</option></select></label>
     </div>
     <p id="auditStatus" class="hint" role="status"></p><p id="auditCount" class="hint"></p>
+    <details class="panel"><summary>Tài khoản kỹ thuật (Firebase)</summary><p class="hint">Chỉ chủ sở hữu kiểm tra. Cấp hoặc thu hồi quyền tại Firebase Console.</p><div id="developerAccessList"></div></details>
     <div id="auditList" class="list"></div><button id="auditMore" class="secondary" hidden> Tải thêm 100 nhật ký </button>
   </section>
   <section id="vEvent" hidden>
@@ -179,14 +181,14 @@
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
 <script src="JS/phan-bo.js?v=cl-v21-6-1"></script>
-<script src="JS/dem-khach.js?v=cl-v21-6-1"></script>
+<script src="JS/dem-khach.js?v=developer-viewer-v21-6-2"></script>
 <script src="JS/cl-data.js?v=cl-v21-6-1"></script>
 <script src="JS/danh-sach-cl.js?v=cl-v21-6-1"></script>
 <script src="JS/checklist.js?v=cl-v21-6-1"></script>
 <script src="JS/print-center.js?v=cl-v21-6-1"></script>
 <script src="JS/diagram-zoom.js?v=cl-v21-6-1"></script>
-<script type="module" src="JS/app.js?v=cl-v21-6-1"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.6.1 · CL";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script type="module" src="JS/app.js?v=developer-viewer-v21-6-2"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.6.2 · CL";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 
