@@ -1106,9 +1106,9 @@ async function persistOwnerDeveloper(enabled){
    // enable a local-only mode that would be lost at the next login.
    await commitUpdate(userRef(me.email),{developerEnabled:enabled},'user.update',me.email+' · Developer '+(enabled?'enabled':'disabled'));
    // onSnapshot applies the server-backed value; this also updates immediately.
-   ownerDev=enabled;drawOwnerDev();
+   // The realtime profile listener is the source of truth, including on reload.
    if(enabled)location.hash='#/developer';
-   else {window.wpDeveloperConsoleReset?.();if(route.page==='developer')location.hash='#/phan-quyen';}
+   else if(route.page==='developer')location.hash='#/phan-quyen';
  }catch(e){drawOwnerDev();fail(e);}
  finally{if(button)button.disabled=false;if(off)off.disabled=false;}
 }
