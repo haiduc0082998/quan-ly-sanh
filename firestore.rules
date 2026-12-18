@@ -10,11 +10,28 @@ service cloud.firestore {
     }
     function isRoot() { return signedIn() && ownerEmail(email()); }
     function myPath() { return /databases/$(database)/documents/users/$(email()); }
-    function isMain() {
-      return isRoot() || (signedIn() && exists(myPath()) && get(myPath()).data.role == 'main');
+    // Developer accounts are provisioned only by authorized Firebase administrators.
+    function developerPath() {
+      return /databases/$(database)/documents/developerAccess/$(request.auth.uid);
     }
-    function canHall(hallId) {
-      return isMain() || (signedIn() && exists(myPath()) && hallId in get(myPath()).data.halls);
+    function technicalAccount() {
+      return signedIn() && !isRoot() && exists(developerPath());
+    }
+    function isDeveloperViewer() {
+      return technicalAccount() && get(developerPath()).data.enabled == true
+        && get(developerPath()).data.email == email();
+    }
+    function isMain() {
+      return isRoot() || (signedIn() && !technicalAccount() && exists(myPath()) && get(myPath()).data.role == 'main');
+    }
+    function canOperateHall(hallId) {
+      return isMain() || (signedIn() && !technicalAccount() && exists(myPath()) && hallId in get(myPath()).data.halls);
+    }
+    function canHall(hallId) { return isDeveloperViewer() || canOperateHall(hallId); }
+    match /developerAccess/{uid} {
+      allow get: if isRoot() || (signedIn() && request.auth.uid == uid);
+      allow list: if isRoot();
+      allow create, update, delete: if false;
     }
     // A write must have a matching audit head in the same atomic commit.
     // The head must reference an immutable, newly written log, validated below.
@@ -38,12 +55,12 @@ service cloud.firestore {
     }
     match /auditLogs/{logId} {
       allow read: if isRoot();
-      allow create: if validLog(request.resource.data);
+      allow create: if validLog(request.resource.data) && (!technicalAccount() || request.resource.data.action == 'login');
       allow update, delete: if false;
     }
     match /auditHeads/{key} {
       allow read: if isRoot();
-      allow create, update: if signedIn()
+      allow create, update: if signedIn() && !technicalAccount()
         && request.resource.data.keys().hasOnly(['logId','actorEmail','actorUid','at','action'])
         && request.resource.data.actorEmail == email()
         && request.resource.data.actorUid == request.auth.uid
@@ -63,26 +80,26 @@ service cloud.firestore {
       allow create: if (isMain() && (!ownerEmail(userEmail) || isRoot())
           && request.resource.data.role in ['main','sub']
           && audited('users~' + userEmail, 'user.create'))
-        || (signedIn() && userEmail == email()
+        || (signedIn() && !technicalAccount() && userEmail == email()
           && request.resource.data.role == 'sub' && request.resource.data.halls == []
           && request.resource.data.keys().hasOnly(['email','name','photo','role','halls','lastLogin']));
       allow update: if (isMain() && (!ownerEmail(userEmail) || isRoot())
           && request.resource.data.role in ['main','sub']
           && audited('users~' + userEmail, 'user.update'))
-        || (signedIn() && userEmail == email()
+        || (signedIn() && !technicalAccount() && userEmail == email()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photo','lastLogin']));
       allow delete: if isMain() && !ownerEmail(userEmail) && audited('users~' + userEmail, 'user.delete');
     }
     match /halls/{hallId} {
       allow get: if canHall(hallId);
-      allow list: if isMain();
+      allow list: if isMain() || isDeveloperViewer();
       allow create: if isMain() && audited('halls~' + hallId, 'hall.create');
       allow update: if isMain() && audited('halls~' + hallId, 'hall.update');
       allow delete: if isRoot() && audited('halls~' + hallId, 'hall.delete');
       match /events/{eventId} {
         allow read: if canHall(hallId);
-        allow create: if canHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create');
-        allow update: if canHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update');
+        allow create: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create');
+        allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update');
         allow delete: if isRoot() && audited('halls~' + hallId + '~events~' + eventId, 'event.delete');
       }
     }
