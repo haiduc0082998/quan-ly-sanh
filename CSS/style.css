@@ -1325,3 +1325,16 @@ dialog .fields {
 .beo-canvas{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px;box-sizing:border-box;text-align:center}.beo-canvas canvas{display:block;background:#fff;margin:0 auto;max-width:none;box-shadow:0 1px 7px #18364e35}
 @media(max-width:900px){#vEvent .event-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}}
 @media(max-width:600px){.beo-head button{width:100%}.beo-file{flex-wrap:wrap}.beo-view{margin-left:auto}.beo-viewer{width:98vw;max-width:98vw;height:95dvh;max-height:95dvh}.beo-toolbar{padding:8px}.beo-view-actions{gap:4px}.beo-view-actions button{padding:7px 9px}.beo-view-head strong{font-size:14px}.beo-canvas{padding:5px}}
+
+/* V22.4: Security/technical credentials are not members of the operational roster. */
+.account-group {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: #f7f9fc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.account-group > h2 { margin: 0; }
+.account-group > .hint { margin: 0 0 4px; }
+.account-group > .item { min-width: 0; }
