@@ -31,6 +31,10 @@ const isMain = () => isOwner() || me?.role === 'main';
 const isDeveloperViewer = () => !isOwner() && me?.role === 'developer-viewer';
 let ownerDev=false;
 const canDeveloper=()=>isDeveloperViewer()||(isOwner()&&ownerDev);
+// Technical credentials are never staff-assignment candidates. They remain visible
+// in the separate account/security inventory so access is not concealed.
+const isOperationalAccount=u=>!!u && !ownerEmail(u.email) && u.role!=='developer-viewer' && u.accountType!=='technical';
+const isTechnicalAccount=u=>!!u && !isOperationalAccount(u);
 function drawOwnerDev(){
  const panel=$('ownerDevPanel');if(panel)panel.hidden=!isOwner();
  const nav=$('navDeveloper');if(nav)nav.hidden=!canDeveloper();
@@ -170,7 +174,7 @@ function go() {
     if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,build:'WP SMART F&B V22.3 · Browser / Firebase',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,build:'WP SMART F&B V22.4 · Browser / Firebase',
       check:async()=>{
         if(!canDeveloper()||!auth.currentUser)throw Error('Quyền Developer không còn hiệu lực.');
         if(isOwner()){
@@ -431,7 +435,7 @@ function drawHome() {
       try {
         tables = sumTables(h.layout);
       } catch {}
-      const who = users.filter((u) => !ownerEmail(u.email) && u.role === 'sub' && u.halls.includes(h.id)).map((u) => u.name || u.email);
+      const who = users.filter((u) => isOperationalAccount(u) && u.role === 'sub' && (u.halls||[]).includes(h.id)).map((u) => u.name || u.email);
       return `<a class="card" href="#/sanh/${h.id}"><h2>${esc(h.name)}</h2>${miniPlan(h.layout)}<p class="hint">${tables} bàn · ${esc(h.pax)} khách/bàn${isMain() ? '<br>Phụ trách: ' + (esc(who.join(', ')) || 'chưa giao') : ''}</p></a>`;
     })
     .join('');
@@ -922,13 +926,14 @@ $('btnDelEvent').onclick = () => {
 };
 
 /* ---------- Phân quyền ---------- */
-const isPending = (u) => !ownerEmail(u.email) && u.role === 'sub' && !u.halls.length;
+const isPending = (u) => isOperationalAccount(u) && u.role === 'sub' && !(u.halls||[]).length;
 function drawUsers() {
   if (!usersReady) return ($('userList').innerHTML = '<div class="empty">Đang tải…</div>');
   const list = [...users].sort((a, b) => isPending(b) - isPending(a) || (b.role === 'main') - (a.role === 'main') || a.email.localeCompare(b.email));
+  const operationalAccounts=list.filter(isOperationalAccount);
+  const technicalAccounts=list.filter(isTechnicalAccount);
   const hallList = [...halls.values()].sort(byName);
-  $('userList').innerHTML = list
-    .map((u) => {
+  const renderAccount = (u) => {
       const self = u.email === me.email, owner=ownerEmail(u.email), viewer=!owner && u.role==='developer-viewer';
       const chips =
         viewer ? '<p class="hint">Xem tất cả sảnh và tiệc. Không sửa dữ liệu; chỉ quản trị quyền trong Firebase.</p>'
@@ -946,8 +951,12 @@ function drawUsers() {
           ? '<small>Bạn · Admin chính</small>'
           : `<div class="row"><select data-role aria-label="Vai trò"><option value="sub">Admin phụ</option><option value="main" ${u.role === 'main' ? 'selected' : ''}>Admin chính</option></select><button class="secondary danger" data-del>Xóa</button></div>`
       }</div>${chips}</div>`;
-    })
-    .join('');
+    };
+  $('userList').innerHTML = '<section class="account-group" aria-label="Tài khoản vận hành"><h2>Tài khoản vận hành</h2><p class="hint">Chỉ tài khoản điều phối sảnh và tiệc; không bao gồm Chủ sở hữu hoặc Developer.</p>'
+    + (operationalAccounts.map(renderAccount).join('') || '<p class="hint">Chưa có tài khoản vận hành.</p>')
+    + '</section><section class="account-group" aria-label="Tài khoản quản trị và kỹ thuật"><h2>Tài khoản quản trị và kỹ thuật</h2><p class="hint">Không thuộc mạng lưới nhân sự tiệc. Vẫn được quản lý và kiểm toán quyền truy cập.</p>'
+    + (technicalAccounts.map(renderAccount).join('') || '<p class="hint">Chưa có tài khoản kỹ thuật.</p>')
+    + '</section>';
 }
 $('userList').addEventListener('change', (ev) => {
   const email = ev.target.closest('[data-email]').dataset.email;
@@ -1011,7 +1020,8 @@ const auditField = p => {
 function drawAudit() {
   if(!isOwner()||route.page!=='audit')return;
   const term=$('auditSearch').value.trim().toLocaleLowerCase('vi'),action=$('auditAction').value;
-  const rows=auditRows.filter(x=>(!action||x.action===action)&&(!term||[x.actorName,x.actorEmail,x.label,x.hallId,x.eventId,auditActions[x.action]].join(' ').toLocaleLowerCase('vi').includes(term)));
+  const scope=$('auditScope')?.value||'all';
+  const rows=auditRows.filter(x=>(scope==='all'||(scope==='security'?x.action==='login'||x.action.startsWith('user.'):x.action.startsWith('hall.')||x.action.startsWith('event.')))&&(!action||x.action===action)&&(!term||[x.actorName,x.actorEmail,x.label,x.hallId,x.eventId,auditActions[x.action]].join(' ').toLocaleLowerCase('vi').includes(term)));
   $('auditCount').textContent=rows.length+' / '+auditRows.length+' nhật ký đã tải';
   $('auditList').innerHTML=rows.map(x=>{
     const time=x.at?.toDate?.();
@@ -1035,6 +1045,7 @@ async function loadAudit(){
 }
 $('auditSearch').oninput=drawAudit;
 $('auditAction').onchange=drawAudit;
+$('auditScope').onchange=drawAudit;
 $('auditReload').onclick=()=>{auditLimit=100;loadAudit();};
 $('auditMore').onclick=()=>{auditLimit+=100;loadAudit();};
 
@@ -1077,4 +1088,4 @@ if(ownerDevForm)ownerDevForm.onsubmit=e=>{
  ownerDev=true;drawOwnerDev();location.hash='#/developer';
 };
 const ownerDevOff=$('ownerDevOff');
-if(ownerDevOff)ownerDevOff.onclick=()=>{if(!isOwner())return;ownerDev=false;window.wpDeveloperConsoleReset?.();drawOwnerDev();};
+if(ownerDevOff)ownerDevOff.onclick=()=>{if(!isOwner())return;ownerDev=false;window.wpDeveloperConsoleReset?.();drawOwnerDev();if(route.page==='developer')location.hash='#/phan-quyen';};
