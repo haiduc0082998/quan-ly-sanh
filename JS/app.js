@@ -39,7 +39,7 @@ function drawOwnerDev(){
  const panel=$('ownerDevPanel');if(panel)panel.hidden=!isOwner();
  const nav=$('navDeveloper');if(nav)nav.hidden=!canDeveloper();
  if(isOwner())$('meRole').textContent=ownerDev?'Chủ sở hữu – Developer':'Chủ sở hữu';
- const status=$('ownerDevStatus');if(status)status.textContent=ownerDev?'Đã bật Developer':'Chưa bật Developer';
+ const status=$('ownerDevStatus');if(status)status.textContent=ownerDev?'Đã bật Developer · Đã đồng bộ Firebase':'Chưa bật Developer';
  const off=$('ownerDevOff');if(off)off.hidden=!ownerDev;
 }
 window.wpReadOnly = isDeveloperViewer;
@@ -340,6 +340,9 @@ function applyMe(user, email, d) {
     return;
   }
   me = { email, name: user.displayName || email, role: nextRole, halls: d?.halls || [] };
+  const previousOwnerDev=ownerDev;
+  ownerDev=isOwner() && d?.developerEnabled===true;
+  if(previousOwnerDev && !ownerDev)window.wpDeveloperConsoleReset?.();
   $('meName').textContent = me.name;
   $('meRole').textContent = isOwner() ? 'Chủ sở hữu' : isMain() ? 'Admin chính' : isDeveloperViewer() ? 'Developer · chỉ xem' : 'Admin phụ';
   $('btnAddEvent').hidden = isDeveloperViewer();
@@ -1082,12 +1085,39 @@ async function loadDeveloperAccess() {
   } catch(e) {el.textContent=explain(e);}
 }
 
+// Developer mode is an owner-only, audited preference on the existing Firebase profile.
+// The activation phrase is a UI convenience, never an authentication credential.
 const ownerDevForm=$('ownerDevForm');
-if(ownerDevForm)ownerDevForm.onsubmit=e=>{
+const ownerDevInput=$('ownerDevCode');
+if(ownerDevInput)ownerDevInput.addEventListener('input',()=>{
+ const oldStart=ownerDevInput.selectionStart,oldEnd=ownerDevInput.selectionEnd;
+ ownerDevInput.value=ownerDevInput.value.toUpperCase();
+ if(oldStart!==null&&oldEnd!==null)ownerDevInput.setSelectionRange(oldStart,oldEnd);
+});
+async function persistOwnerDeveloper(enabled){
+ if(!isOwner()||!auth.currentUser)return;
+ if(!auditEnabled)return toast('Nhật ký bảo mật chưa sẵn sàng. Không thể lưu quyền Developer.');
+ const button=$('ownerDevSubmit'),off=$('ownerDevOff'),status=$('ownerDevStatus');
+ if(button)button.disabled=true;
+ if(off)off.disabled=true;
+ if(status)status.textContent='Đang lưu vào Firebase…';
+ try{
+   // Audit and profile change are committed together. A Firestore failure does not
+   // enable a local-only mode that would be lost at the next login.
+   await commitUpdate(userRef(me.email),{developerEnabled:enabled},'user.update',me.email+' · Developer '+(enabled?'enabled':'disabled'));
+   // onSnapshot applies the server-backed value; this also updates immediately.
+   ownerDev=enabled;drawOwnerDev();
+   if(enabled)location.hash='#/developer';
+   else {window.wpDeveloperConsoleReset?.();if(route.page==='developer')location.hash='#/phan-quyen';}
+ }catch(e){drawOwnerDev();fail(e);}
+ finally{if(button)button.disabled=false;if(off)off.disabled=false;}
+}
+if(ownerDevForm)ownerDevForm.onsubmit=async e=>{
  e.preventDefault();if(!isOwner())return;
- const input=$('ownerDevCode');const valid=input.value.trim()==='THD-ACCESSDEV';input.value='';
+ const valid=ownerDevInput.value.trim().toUpperCase()==='THD-ACCESSDEV';
+ ownerDevInput.value='';
  if(!valid){$('ownerDevStatus').textContent='Mã không đúng.';return;}
- ownerDev=true;drawOwnerDev();location.hash='#/developer';
+ await persistOwnerDeveloper(true);
 };
 const ownerDevOff=$('ownerDevOff');
-if(ownerDevOff)ownerDevOff.onclick=()=>{if(!isOwner())return;ownerDev=false;window.wpDeveloperConsoleReset?.();drawOwnerDev();if(route.page==='developer')location.hash='#/phan-quyen';};
+if(ownerDevOff)ownerDevOff.onclick=()=>persistOwnerDeveloper(false);
