@@ -125,7 +125,7 @@ function checkRoster(state=checkState,fields=null,actor=checkActor()){
     if(name&&/^(?:nam|nữ|nu|m|f)$/i.test(sex)&&(/^(?:FULLTIME|FULL)$/i.test(type)||/^(?:FULLTIME|FULL)$/i.test(grade)))add(name,'Fulltime');
   }
   for(const p of Object.values(state.people))if(p&&['Quản lý','Fulltime'].includes(p.role))add(p.name,p.role);
-  if(actor.name)add(actor.name,'Quản lý');
+  if(actor.name && (typeof window.wpChecklistActorEligible !== 'function' || window.wpChecklistActorEligible(actor)))add(actor.name,'Quản lý');
   // Keep historical assignees visible, even if they are removed from the staffing input.
   for(const t of checkTasks(state)){
     const r=checkRow(t.id,state);if(r.owner&&!people.has(checkKey(r.owner)))add(r.owner,r.ownerRole||'Incharge');
