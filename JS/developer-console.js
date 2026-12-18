@@ -67,6 +67,7 @@ function renderUpdates(rows){
   const desc=document.createElement('p');desc.textContent=[x.version,x.branch,x.summary].filter(Boolean).join(' · ');desc.className='hint';
   const state=document.createElement('small');state.textContent=statusLabels[x.status]||x.status||'Không xác định';
   item.append(title,desc,state);
+  if(x.commitSha){const sha=document.createElement('small');sha.textContent=' · SHA: '+x.commitSha;item.append(sha);}
   if(context?.owner && ['review','draft'].includes(x.status)){
    const actions=document.createElement('div');actions.className='row';
    for(const status of ['approved','rejected']){
