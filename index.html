@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=cl-v21-6-1">
+<link rel="stylesheet" href="CSS/style.css?v=check-custom-v21-7">
 </head>
 <body>
 <header class="top">
@@ -116,9 +116,21 @@
       <p class="hint">Ô trống: chưa đếm. Nhập 0 nếu không có khách. DP: bàn dự phòng chưa mở, không tính tổng.</p>
     </section>
     <section id="checklistTab" class="panel check-panel" hidden>
-      <div class="check-heading"><div><h2>CHECKLIST TIỆC</h2><p class="hint">Giao người phụ trách trước khi đánh dấu đã làm. Mỗi công việc lưu riêng theo tiệc và ghi nhận tài khoản thực hiện.</p></div><div class="row"><button type="button" onclick="wpPrintOpen('checklist')">In / PDF</button><button id="checkExportBtn" type="button" class="secondary">Xuất CSV</button></div></div>
+      <div class="check-heading"><div><h2>CHECKLIST TIỆC</h2><p class="hint">Giao người phụ trách trước khi đánh dấu đã làm. Mỗi công việc lưu riêng theo tiệc và ghi nhận tài khoản thực hiện.</p></div><div class="row check-heading-actions"><button type="button" id="checkNewTaskBtn" aria-expanded="false" aria-controls="checkNewTaskForm">+ Thêm hạng mục</button><button type="button" onclick="wpPrintOpen('checklist')">In / PDF</button><button id="checkExportBtn" type="button" class="secondary">Xuất CSV</button></div></div>
       <div id="checkSummary" class="check-summary" aria-live="polite"></div>
       <div id="checkPhaseNav" class="check-phases" aria-label="Giai đoạn checklist"></div>
+      <form id="checkNewTaskForm" class="check-new-task" hidden aria-labelledby="checkNewTaskTitle">
+        <h3 id="checkNewTaskTitle">Thêm hạng mục phát sinh</h3>
+        <div class="check-new-grid">
+          <label>Giai đoạn<select id="checkNewTaskPhase" required><option value="before">Trước tiệc</option><option value="during">Trong tiệc</option><option value="after">Sau tiệc</option></select></label>
+          <label>Khu vực<select id="checkNewTaskZone" required><option value="">Chọn khu vực</option><option>FOYER</option><option>BALLROOM</option><option>BOH</option></select></label>
+          <label class="check-new-description">Nội dung công việc<textarea id="checkNewTaskLabel" maxlength="300" rows="2" placeholder="Ví dụ: Kiểm tra bàn quà tặng và người hỗ trợ khách" required></textarea></label>
+        </div>
+        <label class="check-new-optional"><input type="checkbox" id="checkNewTaskOptional"> Cho phép chọn Không áp dụng (hạng mục có điều kiện)</label>
+        <p id="checkNewTaskError" class="check-new-error" role="alert"></p>
+        <div class="row check-new-actions"><button type="submit">Thêm hạng mục</button><button id="checkNewTaskCancel" type="button" class="secondary">Hủy</button></div>
+      </form>
+
       <div class="check-tools">
         <div class="check-bulk"><label id="checkBulkLabel" for="checkBulkOwner">Giao các mục chưa có incharge</label><div class="check-bulk-row"><select id="checkBulkOwner"><option value="">Chọn incharge</option></select><button id="checkBulkBtn" type="button">Giao việc</button></div></div>
         <details class="check-add"><summary>Thêm quản lý / Fulltime</summary><div class="check-add-row"><label>Họ tên<input id="checkAddName" maxlength="100" placeholder="Nhập họ tên"></label><label>Chức danh<select id="checkAddRole"><option>Quản lý</option><option>Fulltime</option></select></label><button id="checkAddBtn" type="button">Thêm</button></div><p class="hint">Danh sách lấy từ trưởng nhóm và Fulltime đã nhập. Có thể thêm người riêng cho tiệc này.</p></details>
@@ -180,15 +192,15 @@
   <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
-<script src="JS/phan-bo.js?v=cl-v21-6-1"></script>
-<script src="JS/dem-khach.js?v=developer-viewer-v21-6-2"></script>
-<script src="JS/cl-data.js?v=cl-v21-6-1"></script>
-<script src="JS/danh-sach-cl.js?v=cl-v21-6-1"></script>
-<script src="JS/checklist.js?v=cl-v21-6-1"></script>
-<script src="JS/print-center.js?v=cl-v21-6-1"></script>
-<script src="JS/diagram-zoom.js?v=cl-v21-6-1"></script>
-<script type="module" src="JS/app.js?v=developer-role-v21-6-3"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.6.3 · CL";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script src="JS/phan-bo.js?v=check-custom-v21-7"></script>
+<script src="JS/dem-khach.js?v=check-custom-v21-7"></script>
+<script src="JS/cl-data.js?v=check-custom-v21-7"></script>
+<script src="JS/danh-sach-cl.js?v=check-custom-v21-7"></script>
+<script src="JS/checklist.js?v=check-custom-v21-7"></script>
+<script src="JS/print-center.js?v=check-custom-v21-7"></script>
+<script src="JS/diagram-zoom.js?v=check-custom-v21-7"></script>
+<script type="module" src="JS/app.js?v=check-custom-v21-7"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.7 · CHECKLIST";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 

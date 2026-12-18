@@ -40,26 +40,62 @@ const CHECK_TASKS = Object.freeze([
   ['a_h01','after','BOH','Kiểm tra hậu cần gọn gàng, sạch sẽ']
 ].map(([id,phase,zone,label,optional=false])=>Object.freeze({id,phase,zone,label,optional})));
 const CHECK_BY_ID = new Map(CHECK_TASKS.map(t=>[t.id,t]));
-let checkState = {tasks:{},people:{}};
+const CHECK_CUSTOM_LIMIT = 60;
+const CHECK_CUSTOM_LABEL_MAX = 300;
+const CHECK_CUSTOM_ID = /^x_[0-9a-f]{32}$/;
+let checkState = {tasks:{},people:{},custom:{}};
 let checkPhase = 'before';
 let checkFilter = 'all';
 let checkOwnerFilter = '';
 
 const checkKey = name => String(name||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi-VN');
 const checkName = name => String(name||'').normalize('NFC').trim().replace(/\s+/g,' ');
+// Definitions are separate from assignment/completion rows, so row changes cannot erase the task.
+const checkCanEdit = () => typeof window.checklistCanEdit !== 'function' || window.checklistCanEdit() === true;
+function checkCustomTask(id,raw){
+  if(!CHECK_CUSTOM_ID.test(id)||!raw||typeof raw!=='object'||typeof raw.label!=='string')return null;
+  const label=checkName(raw.label);
+  if(!label||label.length>CHECK_CUSTOM_LABEL_MAX||!CHECK_PHASES.some(p=>p.id===raw.phase)||!CHECK_ZONES.includes(raw.zone))return null;
+  return {id,phase:raw.phase,zone:raw.zone,label,optional:raw.optional===true,custom:true,createdAt:raw.createdAt??null};
+}
+function checkCustomTasks(state=checkState){
+  const millis=v=>{const n=v?.toMillis?.()??Number(v);return Number.isFinite(n)?n:0;};
+  return Object.entries(state.custom||{}).map(([id,raw])=>checkCustomTask(id,raw)).filter(Boolean)
+    .sort((a,b)=>millis(a.createdAt)-millis(b.createdAt)||a.id.localeCompare(b.id));
+}
+function checkTasks(state=checkState){return [...CHECK_TASKS,...checkCustomTasks(state)];}
+function checkTaskById(id,state=checkState){
+  return CHECK_BY_ID.get(id)||checkCustomTask(id,state.custom?.[id]);
+}
+function checkNewTaskId(){
+  if(!globalThis.crypto?.getRandomValues)throw Error('Trình duyệt không hỗ trợ tạo mã an toàn. Hãy tải lại bằng Chrome hoặc Safari.');
+  const bytes=globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return 'x_'+Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+}
+function checkCreateDefinition(input,state=checkState,actor=checkActor(),now=Date.now()){
+  const label=checkName(input.label);
+  if(!CHECK_PHASES.some(p=>p.id===input.phase))throw Error('Chọn giai đoạn trước, trong hoặc sau tiệc.');
+  if(!CHECK_ZONES.includes(input.zone))throw Error('Chọn khu vực FOYER, BALLROOM hoặc BOH.');
+  if(!label||label.length>CHECK_CUSTOM_LABEL_MAX)throw Error('Nhập nội dung hạng mục từ 1 đến '+CHECK_CUSTOM_LABEL_MAX+' ký tự.');
+  if(!actor.name)throw Error('Chưa xác định được người thao tác.');
+  if(checkCustomTasks(state).length>=CHECK_CUSTOM_LIMIT)throw Error('Tiệc đã có '+CHECK_CUSTOM_LIMIT+' hạng mục phát sinh.');
+  if(checkTasks(state).some(t=>t.phase===input.phase&&t.zone===input.zone&&checkKey(t.label)===checkKey(label)))throw Error('Hạng mục này đã có trong khu vực và giai đoạn đã chọn.');
+  return {label,phase:input.phase,zone:input.zone,optional:input.optional===true,createdBy:actor.name,createdEmail:actor.email,createdAt:now};
+}
 function checkActor(){
   const a=window.checklistActor?.()||{};
   return {name:checkName(a.name||a.email),email:String(a.email||'')};
 }
 function checkRow(id,state=checkState){
-  const t=state.tasks[id]||{};
-  const task=CHECK_BY_ID.get(id);
+  const t=state.tasks?.[id]||{};
+  const task=checkTaskById(id,state);
   const owner=checkName(t.owner);
   // Invalid/missing owner cannot count as completed. Only conditional tasks can be skipped.
   const status=owner&&(t.status==='done'||(t.status==='na'&&task?.optional))?t.status:'pending';
   return {...t,owner,ownerRole:t.ownerRole||'',status};
 }
-function checkStats(tasks=CHECK_TASKS,state=checkState){
+function checkStats(tasks,state=checkState){
+  tasks=tasks??checkTasks(state);
   const n={total:tasks.length,done:0,na:0,pending:0,unassigned:0,assigned:0};
   for(const t of tasks){
     const r=checkRow(t.id,state);
@@ -91,21 +127,21 @@ function checkRoster(state=checkState,fields=null,actor=checkActor()){
   for(const p of Object.values(state.people))if(p&&['Quản lý','Fulltime'].includes(p.role))add(p.name,p.role);
   if(actor.name)add(actor.name,'Quản lý');
   // Keep historical assignees visible, even if they are removed from the staffing input.
-  for(const t of CHECK_TASKS){
+  for(const t of checkTasks(state)){
     const r=checkRow(t.id,state);if(r.owner&&!people.has(checkKey(r.owner)))add(r.owner,r.ownerRole||'Incharge');
   }
   return [...people.values()].sort((a,b)=>a.name.localeCompare(b.name,'vi',{numeric:true}));
 }
 function checkReset(){
-  checkState={tasks:{},people:{}};checkPhase='before';checkFilter='all';checkOwnerFilter='';
+  checkState={tasks:{},people:{},custom:{}};checkPhase='before';checkFilter='all';checkOwnerFilter='';
   if($('checkAddName'))$('checkAddName').value='';
   if($('checkBulkOwner'))$('checkBulkOwner').value='';
-  checkNotify('');checkBadge();
+  checkCloseNewTask();checkNotify('');checkBadge();
 }
 function checkApply(raw,busy=()=>false){
   const prev=checkState;
-  const next={tasks:{...(raw?.tasks||{})},people:{...(raw?.people||{})}};
-  for(const group of ['tasks','people'])for(const key of Object.keys(prev[group])){
+  const next={tasks:{...(raw?.tasks||{})},people:{...(raw?.people||{})},custom:{...(raw?.custom||{})}};
+  for(const group of ['tasks','people','custom'])for(const key of Object.keys(prev[group])){
     if(busy('checklist.'+group+'.'+key))next[group][key]=prev[group][key];
   }
   checkState=next;checkBadge();
@@ -135,6 +171,7 @@ function checkStatusChange(task,row,status,actor=checkActor(),now=Date.now()){
 }
 // All changes to a row are sent as one nested map. Different tasks never overwrite each other.
 function checkWrite(updates){
+  if(!checkCanEdit())return checkNotify('Bạn đang ở chế độ chỉ xem.');
   if(!Object.keys(updates).length)return;
   for(const [path,value] of Object.entries(updates)){
     const [,group,key]=path.split('.');
@@ -144,7 +181,8 @@ function checkWrite(updates){
   checkRender();
 }
 function checkAssign(id,name){
-  const task=CHECK_BY_ID.get(id),r=checkRow(id);
+  if(!checkCanEdit())return;
+  const task=checkTaskById(id),r=checkRow(id);
   if(!task)return;
   const person=name?checkRoster().find(p=>checkKey(p.name)===checkKey(name)):null;
   if(name&&!person){checkNotify('Không tìm thấy người phụ trách.');return checkRender();}
@@ -155,7 +193,8 @@ function checkAssign(id,name){
   }catch(e){checkNotify(e.message);checkRender();}
 }
 function checkSet(id,status){
-  const task=CHECK_BY_ID.get(id);if(!task)return;
+  if(!checkCanEdit())return;
+  const task=checkTaskById(id);if(!task)return;
   const r=checkRow(id);
   try{
     const next=checkStatusChange(task,r,status);if(next)checkWrite({['checklist.tasks.'+id]:next});
@@ -163,12 +202,13 @@ function checkSet(id,status){
   }catch(e){checkNotify(e.message);checkRender();}
 }
 function checkBulkAssign(){
+  if(!checkCanEdit())return;
   const owner=$('checkBulkOwner').value;
   const person=checkRoster().find(p=>checkKey(p.name)===checkKey(owner));
   if(!person)return checkNotify('Chọn incharge để giao việc.');
   const patch={};let count=0;
   try{
-    for(const t of CHECK_TASKS.filter(t=>t.phase===checkPhase)){
+    for(const t of checkTasks().filter(t=>t.phase===checkPhase)){
       const r=checkRow(t.id);
       if(!r.owner){patch['checklist.tasks.'+t.id]=checkOwnerChange(t,r,person);count++;}
     }
@@ -177,6 +217,7 @@ function checkBulkAssign(){
   }catch(e){checkNotify(e.message);}
 }
 function checkAddPerson(){
+  if(!checkCanEdit())return;
   const input=$('checkAddName'),name=checkName(input.value),role=$('checkAddRole').value;
   if(!name||name.length>100)return checkNotify('Nhập họ tên từ 1–100 ký tự.');
   if(!['Quản lý','Fulltime'].includes(role))return checkNotify('Chọn chức danh.');
@@ -185,6 +226,40 @@ function checkAddPerson(){
   const id='p_'+Array.from(checkKey(name)).map(c=>c.codePointAt(0).toString(16)).join('_');
   checkWrite({['checklist.people.'+id]:{name,role}});
   input.value='';checkNotify('Đã thêm '+name+' vào danh sách incharge của tiệc.');
+}
+function checkCloseNewTask(){
+  const form=$('checkNewTaskForm'),button=$('checkNewTaskBtn');
+  if(form)form.hidden=true;
+  if(button)button.setAttribute('aria-expanded','false');
+  if($('checkNewTaskLabel'))$('checkNewTaskLabel').value='';
+  if($('checkNewTaskZone'))$('checkNewTaskZone').value='';
+  if($('checkNewTaskOptional'))$('checkNewTaskOptional').checked=false;
+  if($('checkNewTaskError'))$('checkNewTaskError').textContent='';
+}
+function checkOpenNewTask(){
+  if(!checkCanEdit())return;
+  const form=$('checkNewTaskForm');
+  if(!form)return;
+  if(!form.hidden)return checkCloseNewTask();
+  $('checkNewTaskPhase').value=checkPhase;
+  $('checkNewTaskZone').value='';
+  $('checkNewTaskLabel').value='';
+  $('checkNewTaskOptional').checked=false;
+  $('checkNewTaskError').textContent='';
+  form.hidden=false;$('checkNewTaskBtn').setAttribute('aria-expanded','true');
+  $('checkNewTaskLabel').focus?.();checkNotify('');
+}
+function checkAddTask(){
+  if(!checkCanEdit())return checkNotify('Bạn đang ở chế độ chỉ xem.');
+  try{
+    const def=checkCreateDefinition({phase:$('checkNewTaskPhase').value,zone:$('checkNewTaskZone').value,label:$('checkNewTaskLabel').value,optional:$('checkNewTaskOptional').checked});
+    let id=checkNewTaskId();
+    while(checkTaskById(id))id=checkNewTaskId();
+    checkPhase=def.phase;checkFilter='all';checkOwnerFilter='';
+    checkWrite({['checklist.custom.'+id]:def});
+    checkCloseNewTask();
+    checkNotify('Đã thêm hạng mục phát sinh. Chọn incharge để giao việc.');
+  }catch(e){checkNotify(e.message);$('checkNewTaskError').textContent=e.message;}
 }
 function checkTime(value){
   if(value==null)return '';
@@ -201,8 +276,10 @@ function checkBadge(){
 }
 function checkRender(){
   if(!$('checklistTab')||$('checklistTab').hidden)return;
-  const people=checkRoster(),all=checkStats();
-  const phaseTasks=CHECK_TASKS.filter(t=>t.phase===checkPhase);
+  const people=checkRoster(),all=checkStats(),tasks=checkTasks();
+  const add=$('checkNewTaskBtn');if(add)add.hidden=!checkCanEdit();
+  if(!checkCanEdit())checkCloseNewTask();
+  const phaseTasks=tasks.filter(t=>t.phase===checkPhase);
   const phaseStats=checkStats(phaseTasks);
   const bulk=$('checkBulkOwner'),selected=bulk.value;
   const filter=$('checkOwnerFilter');
@@ -215,7 +292,7 @@ function checkRender(){
     '<progress max="'+all.total+'" value="'+all.resolved+'" aria-label="Tiến độ checklist"></progress>';
   checkBadge();
   $('checkPhaseNav').innerHTML=CHECK_PHASES.map(p=>{
-    const n=checkStats(CHECK_TASKS.filter(t=>t.phase===p.id));
+    const n=checkStats(tasks.filter(t=>t.phase===p.id));
     return '<button type="button" class="check-phase" data-phase="'+p.id+'" aria-pressed="'+(p.id===checkPhase)+'"><b>'+p.title+'</b><span>'+n.resolved+'/'+n.total+'</span></button>';
   }).join('');
   $('checkBulkLabel').textContent='Giao các mục chưa có incharge ('+phaseStats.unassigned+') trong '+CHECK_PHASES.find(p=>p.id===checkPhase).title.toLowerCase();
@@ -235,14 +312,14 @@ function checkRender(){
         : r.updatedBy?'Cập nhật bởi '+r.updatedBy+(checkTime(r.updatedAt)?' · '+checkTime(r.updatedAt):''):'';
       return '<article class="check-task check-'+r.status+'" data-task="'+t.id+'">'+
         '<div class="check-task-main"><input class="check-tick" type="checkbox" data-check-tick="'+t.id+'" aria-label="Đã làm: '+esc(t.label)+'" '+(done?'checked ':'')+(na?'disabled ':'')+'><div class="check-copy"><strong>'+esc(t.label)+'</strong>'+
-        '<div class="check-meta"><span class="check-state">'+checkStateText(r.status)+'</span>'+(!r.owner?'<span class="check-unassigned">Chưa giao</span>':'')+(t.optional?'<span>Điều kiện</span>':'')+'</div>'+
+        '<div class="check-meta"><span class="check-state">'+checkStateText(r.status)+'</span>'+(!r.owner?'<span class="check-unassigned">Chưa giao</span>':'')+(t.optional?'<span>Điều kiện</span>':'')+(t.custom?'<span class="check-custom-badge">Phát sinh</span>':'')+'</div>'+
         (audit?'<small class="check-audit">'+esc(audit)+'</small>':'')+'</div></div>'+
         '<div class="check-assignment"><label>Incharge<select data-check-owner="'+t.id+'" aria-label="Incharge: '+esc(t.label)+'"><option value="">Chưa giao</option>'+people.map(p=>checkOption(p,r.owner)).join('')+'</select></label>'+
         (t.optional?'<button type="button" class="secondary check-skip" data-check-skip="'+t.id+'">'+(na?'Bỏ không áp dụng':'Không áp dụng')+'</button>':'')+'</div></article>';
     }).join('')+'</div></section>';
   }).join('')||'<p class="check-empty">Không có công việc phù hợp với bộ lọc.</p>';
   const byOwner=new Map();
-  for(const t of CHECK_TASKS){
+  for(const t of tasks){
     const r=checkRow(t.id),k=checkKey(r.owner),previous=byOwner.get(k)||{name:r.owner||'Chưa giao',total:0,done:0,na:0,pending:0};
     previous.total++;previous[r.status]++;byOwner.set(k,previous);
   }
@@ -251,7 +328,7 @@ function checkRender(){
 }
 function checkCSV(){
   const header=['Giai đoạn','Khu vực','Công việc','Incharge','Chức danh','Trạng thái','Người ghi nhận','Email ghi nhận','Thời gian ghi nhận','Người cập nhật cuối','Thời gian cập nhật'];
-  const rows=CHECK_TASKS.map(t=>{
+  const rows=checkTasks().map(t=>{
     const r=checkRow(t.id);
     return [CHECK_PHASES.find(p=>p.id===t.phase).title,t.zone,t.label,r.owner,r.ownerRole,checkStateText(r.status),r.resolvedBy,r.resolvedEmail,checkTime(r.resolvedAt),r.updatedBy,checkTime(r.updatedAt)];
   });
@@ -267,8 +344,11 @@ function checkBind(){
     if(b.dataset.checkSkip){const r=checkRow(b.dataset.checkSkip);checkSet(b.dataset.checkSkip,r.status==='na'?'pending':'na');}
     if(b.id==='checkBulkBtn')checkBulkAssign();
     if(b.id==='checkAddBtn')checkAddPerson();
+    if(b.id==='checkNewTaskBtn')checkOpenNewTask();
+    if(b.id==='checkNewTaskCancel')checkCloseNewTask();
     if(b.id==='checkExportBtn')checkCSV();
   });
+  $('checkNewTaskForm')?.addEventListener('submit',e=>{e.preventDefault();checkAddTask();});
   root.addEventListener('change',e=>{
     const el=e.target;
     if(el.dataset.checkTick)checkSet(el.dataset.checkTick,el.checked?'done':'pending');

@@ -1283,3 +1283,19 @@ dialog .fields {
 .cl-table tr[data-rank="C"] td:last-child{color:#89520c}
 @media(max-width:700px){.cl-filters{grid-template-columns:1fr 1fr}.cl-filters>button{width:100%}.cl-copy button{flex:1 1 42%}.cl-table th,.cl-table td{padding:9px 7px}.cl-summary{gap:6px}}
 @media(max-width:380px){.cl-filters{grid-template-columns:1fr}.cl-copy button{flex:1 1 100%}}
+
+/* V21.7 – per-event checklist additions */
+.check-heading-actions{flex-wrap:wrap;justify-content:flex-end;gap:7px}
+.check-new-task{border:1px solid #b6cddc;border-radius:9px;background:#f5f9fb;padding:14px;margin:12px 0}
+.check-new-task h3{margin:0 0 11px;font-size:16px;color:#17334b}
+.check-new-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.check-new-grid label{min-width:0}.check-new-description{grid-column:1/-1}
+.check-new-grid select,.check-new-grid textarea{width:100%;box-sizing:border-box}
+.check-new-grid textarea{resize:vertical;min-height:68px}
+.check-new-optional{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px}
+.check-new-optional input{width:18px;height:18px;flex:0 0 18px;margin:0;accent-color:#17334b}
+.check-new-error{color:#a1283a;font-size:13px;margin:6px 0}
+.check-new-error:empty{display:none}
+.check-new-actions{gap:8px;flex-wrap:wrap}
+.check-meta .check-custom-badge{background:#e3edf7;color:#1b5379;border:1px solid #bad2e5;font-weight:600}
+@media(max-width:700px){.check-heading{flex-wrap:wrap}.check-heading-actions{justify-content:flex-start;width:100%}.check-new-task{padding:11px}.check-new-grid{gap:8px}}

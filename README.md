@@ -98,3 +98,6 @@ và nhật ký đăng nhập trong màn hình Lịch sử.
 ### V21.6.3 – Cấp Developer Viewer trong role
 
 Sau khi publish Rules mới, đổi trường string `role` của tài liệu `users/{gmail-viết-thường}` thành `developer-viewer` bằng Firebase Console. Trả về `sub` hoặc `main` qua Console để đổi quyền. Không áp dụng vào email chủ sở hữu. Tài khoản kỹ thuật được ghi rõ trong màn hình phân quyền và nhật ký bảo mật. Web không cho cấp, sửa hoặc xóa hồ sơ role Developer Viewer. Với UID đã có document developerAccess, cơ chế cũ được ưu tiên và nên tiếp tục quản lý bằng enabled.
+
+### V21.7 – Hạng mục checklist phát sinh
+Trong từng tiệc, bấm **+ Thêm hạng mục**, chọn giai đoạn, FOYER/BALLROOM/BOH, nhập nội dung (tối đa 300 ký tự) và tùy chọn cho phép Không áp dụng. Hạng mục mới nằm riêng trong `checklist.custom.<id>` của tiệc; trạng thái và incharge vẫn lưu tại `checklist.tasks.<id>`. Các tiệc cũ không có custom vẫn có 32 mục chuẩn. Hạng mục phát sinh được tính vào tiến độ toàn tiệc/giai đoạn/khu vực, giao việc hàng loạt, lọc, CSV, bản in/PDF và lịch sử thao tác. Giới hạn 60 mục phát sinh mỗi tiệc để giữ bộ cập nhật nhật ký dưới giới hạn hiện hành. Người chỉ xem không được thêm. Không thay đổi Firestore Rules; không xóa/sửa 32 hạng mục chuẩn. Bản demo dùng dữ liệu mẫu độc lập.

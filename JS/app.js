@@ -570,7 +570,7 @@ function listenEvents() {
         .sort((a, b) => (b.f.date + b.f.time).localeCompare(a.f.date + a.f.time))
         .map((e) => {
           const url = '#/sanh/' + hid + '/tiec/' + e.id;
-          const stats = checkStats(CHECK_TASKS, {tasks:e.checklist?.tasks || {}});
+          const stats = checkStats(undefined, e.checklist || {});
           return `<div class="event-entry"><a class="item" href="${esc(url)}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small>${e.plan ? 'Đã xếp sơ đồ' : 'Chưa xếp sơ đồ'}</small></a><a class="event-check" href="${esc(url)}/checklist">Checklist <span>${stats.resolved}/${stats.total}</span></a></div>`;
         })
         .join('') || '<div class="empty"><b>Chưa có tiệc nào trong sảnh này.</b><br>Bấm “Tạo tiệc mới” để bắt đầu.</div>';
@@ -588,7 +588,7 @@ $('btnAddEvent').onclick = () => {
   const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', doorDrink: 'false', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
   for (const k in HALL_NUM) f[k] = String(h[k]);
   const ref = doc(collection(db, 'halls', h.id, 'events'));
-  const batch=writeBatch(db);auditSet(batch,ref,{ f, plan: null, guest: null, checklist: { tasks: {}, people: {} }, createdAt: serverTimestamp(), ...stamp() },'event.create',h.name+' · Tiệc mới');batch.commit().catch(fail);
+  const batch=writeBatch(db);auditSet(batch,ref,{ f, plan: null, guest: null, checklist: { tasks: {}, people: {}, custom: {} }, createdAt: serverTimestamp(), ...stamp() },'event.create',h.name+' · Tiệc mới');batch.commit().catch(fail);
   location.hash = `#/sanh/${h.id}/tiec/${ref.id}`;
   focusName = true;
 };
@@ -744,16 +744,18 @@ $('btnDemo').onclick = () => {
 
 window.onField = queue;
 window.onFields = queueFields;
+window.checklistCanEdit = () => !!(me && openEvent.eid && !isDeveloperViewer() && halls.has(openEvent.hid));
 window.checklistActor = () => ({ name: me?.name || me?.email || '', email: me?.email || '' });
 window.onChecklistChange = (patch) => {
-  // A task is one atomic field; completion timestamps come from Firestore.
+  if (!window.checklistCanEdit()) return;
+  // A task is one atomic field; completion/creation timestamps come from Firestore.
   const stamped = {};
   for (const [path, value] of Object.entries(patch)) {
     stamped[path] = path.startsWith('checklist.tasks.') ? {
       ...value,
       updatedAt: serverTimestamp(),
       resolvedAt: value.status === 'done' || value.status === 'na' ? serverTimestamp() : null,
-    } : value;
+    } : path.startsWith('checklist.custom.') ? {...value,createdAt:serverTimestamp()} : value;
   }
   queueFields(stamped);
   // Make checkmarks durable in Firestore's persistent local cache immediately.
@@ -900,6 +902,7 @@ const auditField = p => {
   if(p==='guest')return 'Khởi tạo sơ đồ đếm khách';
   if(p.startsWith('guest.t.')){const [i,j]=p.split('.')[2].split('_');return 'D'+(+i+1)+' B'+(+j+1)+' · '+({m:'Mặn',c:'Chay',dp:'Dự phòng',dpOrder:'Thứ tự tăng'}[p.split('.')[3]]||'Đếm khách');}
   if(p.startsWith('guest.k.'))return 'Bếp dãy '+(+p.split('.')[2]+1);
+  if(p.startsWith('checklist.custom.'))return 'Thêm hạng mục checklist · '+p.split('.')[2];
   if(p.startsWith('checklist.tasks.'))return 'Checklist · '+(typeof CHECK_TASKS!=='undefined' ? (CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.text||CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.label||p.split('.')[2]) : p.split('.')[2]);
   if(p.startsWith('checklist.people.'))return 'Nhân sự checklist';
   return ({'f.event':'Tên tiệc','f.date':'Ngày','f.time':'Giờ','f.layout':'Layout','f.femaleStaff':'Nhân sự nữ','f.maleStaff':'Nhân sự nam','f.leaders':'Trưởng nhóm','role':'Vai trò','halls':'Sảnh được giao'}[p]||p);
@@ -937,7 +940,7 @@ $('auditMore').onclick=()=>{auditLimit+=100;loadAudit();};
 /* Developer Viewer: read-only controls, while navigation and filters remain available. */
 function lockViewerControls() {
   if(!isDeveloperViewer()) return;
-  for(const el of document.querySelectorAll('#staffTab input,#staffTab select,#staffTab textarea,#guestTab input,#guestTab select,#checkTasks input,#checkTasks select,#checkTasks button,#checkBulkOwner,#checkBulkBtn,#checkAddName,#checkAddRole,#checkAddBtn')) {
+  for(const el of document.querySelectorAll('#staffTab input,#staffTab select,#staffTab textarea,#guestTab input,#guestTab select,#checkTasks input,#checkTasks select,#checkTasks button,#checkBulkOwner,#checkBulkBtn,#checkAddName,#checkAddRole,#checkAddBtn,#checkNewTaskBtn,#checkNewTaskForm input,#checkNewTaskForm select,#checkNewTaskForm textarea,#checkNewTaskForm button')) {
     if(!el.disabled) el.disabled=true;
   }
   for(const el of document.querySelectorAll('#staffTab button,#guestTab button')) {

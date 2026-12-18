@@ -206,7 +206,7 @@ function checklistColor(row,i){
 }
 function checklistPages(){
  const stats=checkStats(),sub='Đã làm '+stats.done+' · Không áp dụng '+stats.na+' · Chưa làm '+stats.pending+' · Chưa giao '+stats.unassigned+' · Tổng '+stats.total;
- return CHECK_PHASES.flatMap(phase=>tablePages('CHECKLIST · '+phase.title,sub,['Khu vực','Công việc','Incharge','Trạng thái / ghi nhận'],[150,710,300,440],CHECK_TASKS.filter(t=>t.phase===phase.id).map(t=>{const r=checkRow(t.id);return [t.zone,t.label,r.owner||'Chưa giao',checkStateText(r.status)+(r.resolvedBy?'\n'+r.resolvedBy+' · '+checkTime(r.resolvedAt):'')];}),checklistColor));
+ return CHECK_PHASES.flatMap(phase=>tablePages('CHECKLIST · '+phase.title,sub,['Khu vực','Công việc','Incharge','Trạng thái / ghi nhận'],[150,710,300,440],checkTasks().filter(t=>t.phase===phase.id).map(t=>{const r=checkRow(t.id);return [t.zone,t.label,r.owner||'Chưa giao',checkStateText(r.status)+(r.resolvedBy?'\n'+r.resolvedBy+' · '+checkTime(r.resolvedAt):'')];}),checklistColor));
 }
 let prepared=null;
 function close(){const modal=$('printCenter');if(modal.open)modal.close();document.body.classList.remove('print-report-open');$('printSheets').replaceChildren();if(prepared)URL.revokeObjectURL(prepared.url);prepared=null;}
