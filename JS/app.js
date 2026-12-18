@@ -29,6 +29,15 @@ const ownerEmail = email => OWNER_EMAILS.has(email);
 const isOwner = () => !!me && ownerEmail(me.email);
 const isMain = () => isOwner() || me?.role === 'main';
 const isDeveloperViewer = () => !isOwner() && me?.role === 'developer-viewer';
+let ownerDev=false;
+const canDeveloper=()=>isDeveloperViewer()||(isOwner()&&ownerDev);
+function drawOwnerDev(){
+ const panel=$('ownerDevPanel');if(panel)panel.hidden=!isOwner();
+ const nav=$('navDeveloper');if(nav)nav.hidden=!canDeveloper();
+ if(isOwner())$('meRole').textContent=ownerDev?'Chủ sở hữu – Developer':'Chủ sở hữu';
+ const status=$('ownerDevStatus');if(status)status.textContent=ownerDev?'Đã bật Developer':'Chưa bật Developer';
+ const off=$('ownerDevOff');if(off)off.hidden=!ownerDev;
+}
 window.wpReadOnly = isDeveloperViewer;
 let auditEnabled = true;
 const auditActions = {
@@ -158,12 +167,16 @@ function go() {
   if (next.page !== 'hall' || next.hid !== openHall.hid) closeHall();
   route = next;
   if (route.page === 'developer') {
-    if (!isDeveloperViewer()) return (location.hash = '#/');
+    if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:me.role,enabled:true,build:'WP SMART F&B V22.2 · Browser / Firebase',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,build:'WP SMART F&B V22.3 · Browser / Firebase',
       check:async()=>{
-        if(!isDeveloperViewer()||!auth.currentUser)throw Error('Quyền Developer không còn hiệu lực.');
+        if(!canDeveloper()||!auth.currentUser)throw Error('Quyền Developer không còn hiệu lực.');
+        if(isOwner()){
+          await getDocFromServer(userRef(me.email));
+          return 'Firebase: kết nối thành công · Chủ sở hữu – Developer · TEST chỉ trong trình duyệt; quyền LIVE không thay đổi.';
+        }
         const docRef=doc(db,'developerAccess',auth.currentUser.uid);
         const access=await getDocFromServer(docRef);
         let ok=access.exists()&&access.data().enabled===true&&access.data().email===me.email;
@@ -252,6 +265,7 @@ function stopAll() {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  ownerDev=false; window.wpDeveloperConsoleReset?.();
   stopAll();
   auditRequest++;auditRows=[];auditLimit=100;$('auditList').innerHTML='';$('auditStatus').textContent='';$('auditCount').textContent='';$('auditSetup').hidden=true;
   me = null;
@@ -327,7 +341,7 @@ function applyMe(user, email, d) {
   $('btnAddEvent').hidden = isDeveloperViewer();
   $('viewerNote').hidden = !isDeveloperViewer();
   $('navAudit').hidden = !isOwner();
-  $('navDeveloper').hidden = !isDeveloperViewer();
+  drawOwnerDev();
   $('btnDelEvent').hidden = !isOwner();
   $('btnDelHall').hidden = !isOwner() || !editing;
   $('auditSetup').hidden = !isOwner() || auditEnabled;
@@ -1054,3 +1068,13 @@ async function loadDeveloperAccess() {
     el.innerHTML=rows.map(d=>'<div class="item"><b>'+esc(d.email)+'</b><small>'+esc(d.status)+'</small></div>').join('')||'<p class="hint">Chưa có tài khoản kỹ thuật.</p>';
   } catch(e) {el.textContent=explain(e);}
 }
+
+const ownerDevForm=$('ownerDevForm');
+if(ownerDevForm)ownerDevForm.onsubmit=e=>{
+ e.preventDefault();if(!isOwner())return;
+ const input=$('ownerDevCode');const valid=input.value.trim()==='THD-ACCESSDEV';input.value='';
+ if(!valid){$('ownerDevStatus').textContent='Mã không đúng.';return;}
+ ownerDev=true;drawOwnerDev();location.hash='#/developer';
+};
+const ownerDevOff=$('ownerDevOff');
+if(ownerDevOff)ownerDevOff.onclick=()=>{if(!isOwner())return;ownerDev=false;window.wpDeveloperConsoleReset?.();drawOwnerDev();};
