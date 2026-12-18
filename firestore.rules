@@ -106,6 +106,9 @@ service cloud.firestore {
       allow delete: if isMain() && !ownerEmail(userEmail)
         && resource.data.role != 'developer-viewer' && audited('users~' + userEmail, 'user.delete');
     }
+    function isOwnerDeveloper() {
+      return isRoot() && exists(myPath()) && get(myPath()).data.developerEnabled == true;
+    }
     // Developer Control Center: owner-managed release proposals and approvals.
     // These are metadata only; never GitHub tokens, service keys, or credentials.
     function developerRecord(d) {
@@ -121,14 +124,14 @@ service cloud.firestore {
     }
     match /developerUpdates/{updateId} {
       allow read: if isRoot() || isDeveloperViewer();
-      allow create: if isRoot() && developerRecord(request.resource.data)
+      allow create: if isOwnerDeveloper() && developerRecord(request.resource.data)
         && request.resource.data.status in ['draft','review']
         && request.resource.data.createdBy == email()
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedBy == email()
         && request.resource.data.updatedAt == request.time
         && audited('developerUpdates~' + updateId, 'developer.create');
-      allow update: if isRoot() && developerRecord(request.resource.data)
+      allow update: if isOwnerDeveloper() && developerRecord(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['title','summary','version','branch','commitSha','status',
             'updatedBy','updatedAt','approvedBy','approvedAt','rejectedBy','rejectedAt','notes'])
