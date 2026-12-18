@@ -94,3 +94,7 @@ và nhật ký đăng nhập trong màn hình Lịch sử.
 - Kiểm tra trình duyệt với dữ liệu giả: login không tạo users; xem từng tab; không thay đổi dữ liệu;
   chủ sở hữu thấy grant và log đăng nhập; thu hồi trong lúc đang mở phải thoát. Kiểm tra CL với quyền
   Google Sheet độc lập. Không bật quyền cho tài khoản thật trước khi nghiệm thu.
+
+### V21.6.3 – Cấp Developer Viewer trong role
+
+Sau khi publish Rules mới, đổi trường string `role` của tài liệu `users/{gmail-viết-thường}` thành `developer-viewer` bằng Firebase Console. Trả về `sub` hoặc `main` qua Console để đổi quyền. Không áp dụng vào email chủ sở hữu. Tài khoản kỹ thuật được ghi rõ trong màn hình phân quyền và nhật ký bảo mật. Web không cho cấp, sửa hoặc xóa hồ sơ role Developer Viewer. Với UID đã có document developerAccess, cơ chế cũ được ưu tiên và nên tiếp tục quản lý bằng enabled.
