@@ -71,3 +71,24 @@ Tab Danh sách CL cạnh Checklist: chọn ngày, sảnh, ca, lấy họ tên, s
 - Mỗi quản lý cấp quyền Google Sheets chỉ đọc khi bấm Kết nối hoặc Lấy danh sách lần đầu; Firebase xác thực lại cùng một tài khoản đang đăng nhập. Không mở quyền chia sẻ công khai Sheet. OAuth scope chỉ đọc áp dụng cho các Sheets mà chính tài khoản đã có quyền truy cập; mã này chỉ đọc ID nguồn nêu trên. API token và kết quả CL chỉ nằm trong RAM của trang; không đưa số điện thoại lên Firestore hoặc localStorage. Chỉ lấy B/L/O để lập chỉ mục, sau đó C/E/J/K của các dòng khớp, đọc lại B/L/O để xác nhận tiêu chí không đổi. Không truy cập CCCD. Quyền truy cập Sheet vẫn do Google quản lý.
 - Không đổi Firestore Rules V21.5, sơ đồ, đếm khách, checklist hay cấu trúc dữ liệu tiệc. CL không có thao tác ghi dữ liệu hay nhật ký sửa tiệc.
 - [Bản thử giao diện CL](./checklist-demo.html?build=21.6) chỉ có dữ liệu giả; không cần đăng nhập. 
+
+## Developer Viewer (ứng viên, không tự triển khai production)
+
+Tài khoản kỹ thuật chỉ xem tất cả sảnh / tiệc / sơ đồ / đếm khách / checklist;
+không tham gia danh sách users hoặc phân công. Danh sách CL vẫn cần Google Sheet chia sẻ cho tài khoản đó.
+Quyền quản trị và lịch sử không cấp cho Viewer. Chủ sở hữu vẫn xem được tài khoản kỹ thuật
+và nhật ký đăng nhập trong màn hình Lịch sử.
+
+- Dùng một Gmail kỹ thuật riêng (không dùng Gmail chủ sở hữu). Tạo tài khoản Google Authentication
+  trong Firebase và lấy UID. Nếu đã có hồ sơ nghiệp vụ, gỡ quyền nghiệp vụ trước khi cấp.
+- Sau khi nghiệm thu Rules, trong Firebase Console tạo document `developerAccess/{UID}` với
+  `email` (string, Gmail viết thường) và `enabled` (boolean, true).
+  Chỉ người được cấp quyền IAM quản trị Firebase thay đổi document này; web không ghi được.
+- Thu hồi bằng `enabled = false` (không xóa document để giữ trạng thái khóa).
+- Kiểm tra trên Firebase Emulator trước khi Publish Rules: Viewer đọc được halls/events; không ghi
+  được halls/events/users/auditHeads/developerAccess; không đọc được auditLogs hoặc liệt kê users;
+  chỉ được ghi nhật ký login. Chủ sở hữu đọc được developerAccess và auditLogs. Tài khoản
+  có enabled=false hoặc email sai không đọc được halls/events; admin và sub hiện hữu không đổi quyền.
+- Kiểm tra trình duyệt với dữ liệu giả: login không tạo users; xem từng tab; không thay đổi dữ liệu;
+  chủ sở hữu thấy grant và log đăng nhập; thu hồi trong lúc đang mở phải thoát. Kiểm tra CL với quyền
+  Google Sheet độc lập. Không bật quyền cho tài khoản thật trước khi nghiệm thu.
