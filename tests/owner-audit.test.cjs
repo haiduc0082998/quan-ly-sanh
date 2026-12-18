@@ -6,7 +6,7 @@ function harness(){
  const el=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,value:'',dataset:{},addEventListener(){},classList:{toggle(){}},setAttribute(){}});return nodes.get(id);};
  const auth={currentUser:{email:'minhtam422@gmail.com',uid:'uid1',displayName:'Owner'}};
  let i=0;
- const ctx={console,window:{},document:{querySelectorAll:()=>[],addEventListener(){}},addEventListener(){},location:{hash:'#/'},navigator:{onLine:true},
+ const ctx={console,window:{},MutationObserver:class { observe(){} disconnect(){} },document:{querySelectorAll:()=>[],addEventListener(){}},addEventListener(){},location:{hash:'#/'},navigator:{onLine:true},
   $:el,ids:[],firebaseConfig:{},initializeApp:()=>({}),getAuth:()=>auth,initializeFirestore:()=>({}),persistentLocalCache:()=>({}),persistentMultipleTabManager:()=>({}),onAuthStateChanged(){},
   collection:(_, ...p)=>({path:p.join('/')}),doc:(d,...p)=>{const key=p.length?p.join('/'):d.path+'/id'+(++i);return {path:key,id:key.split('/').at(-1)};},serverTimestamp:()=>({server:true}),setTimeout,clearTimeout};
  vm.createContext(ctx);vm.runInContext(app.replace(/^import[\s\S]*?;\s*$/gm,''),ctx);
@@ -43,7 +43,7 @@ test('pre-Publish compatibility does not send denied log writes',()=>{
 test('server rules restrict hall/event deletion to owners and logs are immutable',()=>{
  assert.match(rules,/allow delete: if isRoot\(\) && audited\('halls~' \+ hallId, 'hall.delete'\)/);
  assert.match(rules,/allow delete: if isRoot\(\) && audited\('halls~' \+ hallId \+ '~events~' \+ eventId, 'event.delete'\)/);
- assert.match(rules,/match \/auditLogs\/\{logId\} \{\s*allow read: if isRoot\(\);\s*allow create: if validLog\(request.resource.data\);\s*allow update, delete: if false;/);
+ assert.match(rules,/match \/auditLogs\/\{logId\} \{\s*allow read: if isRoot\(\);\s*allow create: if validLog\(request.resource.data\) && \(!technicalAccount\(\) \|\| request.resource.data.action == 'login'\);\s*allow update, delete: if false;/);
  assert.match(rules,/haiduct552@gmail.com', 'minhtam422@gmail.com/);
  assert.match(rules,/head.at == request.time/);
  assert.match(rules,/!exists\(\/databases\/\$\(database\)\/documents\/auditLogs/);
@@ -51,4 +51,21 @@ test('server rules restrict hall/event deletion to owners and logs are immutable
 test('nonowner cannot delete via UI handlers even before Rules publish',()=>{
  const {run,el,writes}=harness();run("me={email:'other@example.test',role:'main'};editing={id:'h',name:'Hall'};openEvent.hid='h';openEvent.eid='e'");
  el('btnDelHall').onclick();el('btnDelEvent').onclick();assert.equal(writes.length,0);assert.match(el('toast').textContent,/Chỉ chủ sở hữu/);
+});
+
+test('Developer Viewer is not an admin and cannot queue changes',()=>{
+ const {run,writes}=harness();
+ run("me={email:'viewer@example.test',role:'developer-viewer'};openEvent.hid='hall1';openEvent.eid='event1';queueFields({'f.event':'changed'});flush()");
+ assert.equal(run('isDeveloperViewer()'),true);
+ assert.equal(run('isOwner() || isMain()'),false);
+ assert.equal(run('dirty.size'),0);
+ assert.equal(writes.length,0);
+});
+test('Developer grants are Firebase-admin-only, and developer writes are blocked by rules',()=>{
+ assert.match(rules,/match \/developerAccess\/\{uid\} \{[\s\S]*?allow list: if isRoot\(\);\s*allow create, update, delete: if false;/);
+ assert.match(rules,/function canHall\(hallId\) \{ return isDeveloperViewer\(\) \|\| canOperateHall\(hallId\); \}/);
+ assert.match(rules,/function canOperateHall\(hallId\) \{[\s\S]*?!technicalAccount\(\)/);
+ assert.match(rules,/allow create: if canOperateHall\(hallId\) && audited/);
+ assert.match(rules,/allow update: if canOperateHall\(hallId\) && audited/);
+ assert.match(rules,/allow create, update: if signedIn\(\) && !technicalAccount\(\)/);
 });
