@@ -180,6 +180,18 @@ function guestReserveRanks() {
   rows.sort((a, b) => a.order - b.order || a.i - b.i || a.j - b.j);
   return new Map(rows.map(({ id }, i) => [id, 'Tăng ' + String(i + 1).padStart(2, '0')]));
 }
+function guestOfficialCompare(actual, raw, kind) {
+  const n = Number(raw);
+  if (raw == null || String(raw).trim() === '' || !Number.isSafeInteger(n) || n < 0) return {line: actual+' khách '+kind+' / Chưa nhập chính thức',status:'Chưa nhập',color:'#334155',bg:'#e2e8f0'};
+  const diff = actual-n;
+  return {line:actual+'/'+n+' khách '+kind+' chính thức',status:diff===0?'Đủ khách '+kind:(diff<0?'Dư ':'Tăng ')+Math.abs(diff)+' khách '+kind,color:diff<0?'#991b1b':diff>0?'#166534':'#334155',bg:diff<0?'#fee2e2':diff>0?'#dcfce7':'#e2e8f0'};
+}
+function guestOfficialRows(totals) {
+  return [['m','officialM','mặn'],['c','officialC','chay']].map(([key,id,kind])=>guestOfficialCompare(totals[key],$(id)?.value,kind));
+}
+function guestOfficialHTML(totals) {
+  return '<div style="margin-top:8px">'+guestOfficialRows(totals).map(r=>'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0"><b>'+esc(r.line)+'</b><span style="padding:3px 7px;border-radius:4px;font-weight:700;color:'+r.color+';background:'+r.bg+'">'+esc(r.status)+'</span></div>').join('')+(totals.done<totals.open?'<small>Chênh lệch tạm tính – chưa đếm đủ bàn.</small>':'')+'</div>';
+}
 function guestUpdate() {
   if (!guest) return;
   $('guestTitle').textContent = ['event', 'venue', 'date', 'time'].map((k) => $(k).value).filter(Boolean).join(' · ');
@@ -230,7 +242,7 @@ function guestUpdate() {
     '<div>' +
     `<b>MẶN ${totals.m} · CHAY ${totals.c} · TỔNG ${totals.m + totals.c}</b><br>Đã đếm đủ: ${totals.done}/${totals.open} bàn · DP chưa mở: ${totals.dp}<br>` +
     [...kitchens].map(([k,v]) => `BẾP ${esc(k)}: ${v.m} mặn · ${v.c} chay · Tổng ${v.m+v.c}`).join('<br>') +
-    `<br><b>F2 + F3: ${m} mặn · ${c} chay · TỔNG ${m+c}</b></div>` +
+    `<br><b>F2 + F3: ${m} mặn · ${c} chay · TỔNG ${m+c}</b>` + guestOfficialHTML(totals) + '</div>' +
     '<div style="border:1px solid #b5c6d4;border-radius:6px;padding:8px 12px;background:#f5f9fc">' +
     `<b>ĐẾM BÀN SHARE</b><br>BẾP F3: ${f3.share} bàn · BẾP F2: ${f2.share} bàn<br>TRÁI: ${shareSides[0]} bàn · PHẢI: ${shareSides[1]} bàn<br><b style="font-size:1.25em">TỔNG HAI BÊN: ${shareSides[0]+shareSides[1]} BÀN</b><br><small>F2 + F3: ${f2.share+f3.share} bàn · Từ 6 khách mặn/bàn</small></div></div>`;
 
