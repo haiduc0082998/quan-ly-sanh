@@ -94,7 +94,7 @@
     try{
       if(demo()){
         connected=true;setOptions(defaults,f.hall);
-        if(!onlyConnect){rows=D.normalizeRows(sourceDemo());render();status('Dữ liệu minh họa · '+rows.length+' nhân sự mẫu.');}
+        if(!onlyConnect){rows=D.normalizeRows(f.date==='2026-12-18'&&D.hallKey(f.hall)==='FELIX1'&&D.fold(f.shift)==='CHIEU'?sourceDemo():[]);render();status(rows.length?'Dữ liệu minh họa · '+rows.length+' nhân sự mẫu.':'Không có dữ liệu mẫu cho lựa chọn này. Thử 18.12.2026 · Felix 1 · Chiều.');}
         else status('Đã nạp các sảnh mẫu.');
         return;
       }
