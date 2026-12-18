@@ -69,3 +69,10 @@ test('Developer grants are Firebase-admin-only, and developer writes are blocked
  assert.match(rules,/allow update: if canOperateHall\(hallId\) && audited/);
  assert.match(rules,/allow create, update: if signedIn\(\) && !technicalAccount\(\)/);
 });
+
+test('profile role grants read-only access and is protected from web changes',()=>{
+ assert.match(rules,/function profileTechnicalAccount\(\) \{[\s\S]*?get\(myPath\(\)\).data.role == 'developer-viewer'/);
+ assert.match(rules,/allow update: if \(isMain\(\)[\s\S]*?resource.data.role != 'developer-viewer'/);
+ assert.match(rules,/allow delete: if isMain\(\) && !ownerEmail\(userEmail\)[\s\S]*?resource.data.role != 'developer-viewer'/);
+ const {run}=harness();run("me={email:'viewer@example.test',role:'developer-viewer'}");assert.equal(run('isDeveloperViewer() && !isMain()'),true);
+});

@@ -28,7 +28,7 @@ const OWNER_EMAILS = new Set(['haiduct552@gmail.com', 'minhtam422@gmail.com']);
 const ownerEmail = email => OWNER_EMAILS.has(email);
 const isOwner = () => !!me && ownerEmail(me.email);
 const isMain = () => isOwner() || me?.role === 'main';
-const isDeveloperViewer = () => me?.role === 'developer-viewer';
+const isDeveloperViewer = () => !isOwner() && me?.role === 'developer-viewer';
 window.wpReadOnly = isDeveloperViewer;
 let auditEnabled = true;
 const auditActions = {
@@ -265,7 +265,9 @@ onAuthStateChanged(auth, async (user) => {
   const profile = { name: user.displayName || '', photo: user.photoURL || '', lastLogin: serverTimestamp() };
   try {
     const snap = await getDoc(userRef(email));
-    if (snap.exists()) updateDoc(userRef(email), profile).catch(console.warn);
+    if (snap.exists()) {
+      if (snap.data().role !== 'developer-viewer' || ownerEmail(email)) updateDoc(userRef(email), profile).catch(console.warn);
+    }
     else {
       const base = { email, halls: [], ...profile };
       // Quyền chủ sở hữu do Rules quyết định, không dựa vào tài liệu hồ sơ.
@@ -288,7 +290,14 @@ onAuthStateChanged(auth, async (user) => {
 let watching = null;
 function applyMe(user, email, d) {
   const before = me?.role;
-  me = { email, name: user.displayName || email, role: d?.role || 'sub', halls: d?.halls || [] };
+  const nextRole = ownerEmail(email) ? 'main' : (d?.role || 'sub');
+  if (before && before !== nextRole && (before === 'developer-viewer' || nextRole === 'developer-viewer')) {
+    dirty.clear();stopAll();me=null;halls.clear();
+    problem('Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
+    signOut(auth).catch(console.warn);
+    return;
+  }
+  me = { email, name: user.displayName || email, role: nextRole, halls: d?.halls || [] };
   $('meName').textContent = me.name;
   $('meRole').textContent = isOwner() ? 'Chủ sở hữu' : isMain() ? 'Admin chính' : isDeveloperViewer() ? 'Developer · chỉ xem' : 'Admin phụ';
   $('btnAddEvent').hidden = isDeveloperViewer();
@@ -383,7 +392,7 @@ function drawHome() {
       try {
         tables = sumTables(h.layout);
       } catch {}
-      const who = users.filter((u) => !ownerEmail(u.email) && u.role !== 'main' && u.halls.includes(h.id)).map((u) => u.name || u.email);
+      const who = users.filter((u) => !ownerEmail(u.email) && u.role === 'sub' && u.halls.includes(h.id)).map((u) => u.name || u.email);
       return `<a class="card" href="#/sanh/${h.id}"><h2>${esc(h.name)}</h2>${miniPlan(h.layout)}<p class="hint">${tables} bàn · ${esc(h.pax)} khách/bàn${isMain() ? '<br>Phụ trách: ' + (esc(who.join(', ')) || 'chưa giao') : ''}</p></a>`;
     })
     .join('');
@@ -812,16 +821,17 @@ $('btnDelEvent').onclick = () => {
 };
 
 /* ---------- Phân quyền ---------- */
-const isPending = (u) => !ownerEmail(u.email) && u.role !== 'main' && !u.halls.length;
+const isPending = (u) => !ownerEmail(u.email) && u.role === 'sub' && !u.halls.length;
 function drawUsers() {
   if (!usersReady) return ($('userList').innerHTML = '<div class="empty">Đang tải…</div>');
   const list = [...users].sort((a, b) => isPending(b) - isPending(a) || (b.role === 'main') - (a.role === 'main') || a.email.localeCompare(b.email));
   const hallList = [...halls.values()].sort(byName);
   $('userList').innerHTML = list
     .map((u) => {
-      const self = u.email === me.email, owner=ownerEmail(u.email);
+      const self = u.email === me.email, owner=ownerEmail(u.email), viewer=!owner && u.role==='developer-viewer';
       const chips =
-        owner || u.role === 'main'
+        viewer ? '<p class="hint">Xem tất cả sảnh và tiệc. Không sửa dữ liệu; chỉ quản trị quyền trong Firebase.</p>'
+        : owner || u.role === 'main'
           ? '<p class="hint">Vào được tất cả sảnh. '+(owner?'Được xóa sảnh, tiệc và xem lịch sử.':'Không được xóa sảnh hoặc tiệc.')+'</p>'
           : hallList.length
             ? `<div class="chips">${hallList.map((h) => `<label class="chip"><input type="checkbox" data-hall="${h.id}" ${u.halls.includes(h.id) ? 'checked' : ''}>${esc(h.name)}</label>`).join('')}</div>`
@@ -829,6 +839,8 @@ function drawUsers() {
       return `<div class="item user ${isPending(u) ? 'pending' : ''}" data-email="${esc(u.email)}"><div class="row"><div class="id"><b>${esc(u.name || u.email)}</b><small>${esc(u.email)}${u.lastLogin ? '' : ' · chưa đăng nhập'}${isPending(u) ? ' · chưa giao sảnh' : ''}</small></div>${
         owner
           ? '<small>'+ (self?'Bạn · ':'')+'Chủ sở hữu</small>'
+          : viewer
+          ? '<small>Developer · chỉ xem</small>'
           : self
           ? '<small>Bạn · Admin chính</small>'
           : `<div class="row"><select data-role aria-label="Vai trò"><option value="sub">Admin phụ</option><option value="main" ${u.role === 'main' ? 'selected' : ''}>Admin chính</option></select><button class="secondary danger" data-del>Xóa</button></div>`
@@ -838,12 +850,13 @@ function drawUsers() {
 }
 $('userList').addEventListener('change', (ev) => {
   const email = ev.target.closest('[data-email]').dataset.email;
-  if(!isMain() || ownerEmail(email))return drawUsers();
+  if(!isMain() || ownerEmail(email) || users.some(u=>u.email===email&&u.role==='developer-viewer'))return drawUsers();
   const t = ev.target;
   let patch;
   if (t.dataset.hall) patch = { halls: t.checked ? arrayUnion(t.dataset.hall) : arrayRemove(t.dataset.hall) };
   else {
     if (t.value === 'main' && !confirm(`${email} sẽ xem được mọi sảnh và phân quyền được cho người khác. Tiếp tục?`)) return drawUsers();
+    if(!['main','sub'].includes(t.value))return drawUsers();
     patch = { role: t.value };
   }
   commitUpdate(userRef(email),patch,'user.update',email).catch((e) => {
@@ -854,7 +867,7 @@ $('userList').addEventListener('change', (ev) => {
 $('userList').addEventListener('click', (ev) => {
   if (!('del' in ev.target.dataset)) return;
   const email = ev.target.closest('[data-email]').dataset.email;
-  if(!isMain() || ownerEmail(email))return;
+  if(!isMain() || ownerEmail(email) || users.some(u=>u.email===email&&u.role==='developer-viewer'))return;
   if(confirm(`Xóa ${email} khỏi danh sách? Người này mất quyền ở mọi sảnh ngay.`)){const batch=writeBatch(db);auditDelete(batch,userRef(email),'user.delete',email);batch.commit().catch(fail);}
 });
 $('formUser').onsubmit = async (ev) => {
@@ -942,8 +955,10 @@ async function loadDeveloperAccess() {
   if(!isOwner()) return;
   const el=$('developerAccessList');el.textContent='Đang tải…';
   try {
-    const q=await getDocs(collection(db,'developerAccess'));
+    const [q,p]=await Promise.all([getDocs(collection(db,'developerAccess')),getDocs(query(collection(db,'users'),where('role','==','developer-viewer')))]);
     if(!isOwner())return;
-    el.innerHTML=q.docs.map(d=>'<div class="item"><b>'+esc(d.data().email||d.id)+'</b><small>'+ (d.data().enabled===true?'Đang cấp quyền chỉ xem':'Đã khóa')+'</small></div>').join('')||'<p class="hint">Chưa có tài khoản kỹ thuật.</p>';
+    const rows = q.docs.map(d=>({email:d.data().email||d.id,status:d.data().enabled===true?'Cấp quyền từ developerAccess':'Đã khóa'}));
+    for(const d of p.docs) if(!ownerEmail(d.id))rows.push({email:d.id,status:'Cấp quyền từ role'});
+    el.innerHTML=rows.map(d=>'<div class="item"><b>'+esc(d.email)+'</b><small>'+esc(d.status)+'</small></div>').join('')||'<p class="hint">Chưa có tài khoản kỹ thuật.</p>';
   } catch(e) {el.textContent=explain(e);}
 }
