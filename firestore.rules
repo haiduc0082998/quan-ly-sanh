@@ -52,7 +52,7 @@ service cloud.firestore {
       return signedIn() && d.keys().hasOnly(['actorEmail','actorUid','actorName','at','action','target','hallId','eventId','label','fields'])
         && d.actorEmail == email() && d.actorUid == request.auth.uid && d.at == request.time
         && d.actorName is string && d.actorName.size() <= 200
-        && d.action in ['hall.create','hall.update','hall.delete','event.create','event.update','event.delete','user.create','user.update','user.delete','login']
+        && d.action in ['hall.create','hall.update','hall.delete','event.create','event.update','event.delete','user.create','user.update','user.delete','login','developer.create','developer.update']
         && d.target is string && d.target.size() <= 1000
         && d.hallId is string && d.eventId is string
         && d.label is string && d.label.size() <= 250
@@ -105,6 +105,65 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photo','lastLogin']));
       allow delete: if isMain() && !ownerEmail(userEmail)
         && resource.data.role != 'developer-viewer' && audited('users~' + userEmail, 'user.delete');
+    }
+    // Developer Control Center: owner-managed release proposals and approvals.
+    // These are metadata only; never GitHub tokens, service keys, or credentials.
+    function developerRecord(d) {
+      return d.keys().hasOnly(['title','summary','version','branch','commitSha','status',
+        'createdBy','createdAt','updatedBy','updatedAt','approvedBy','approvedAt',
+        'rejectedBy','rejectedAt','notes'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 160
+        && d.summary is string && d.summary.size() <= 2000
+        && d.version is string && d.version.size() <= 50
+        && d.branch is string && d.branch.size() <= 200
+        && d.commitSha is string && d.commitSha.size() <= 64
+        && d.status in ['draft','review','approved','rejected'];
+    }
+    match /developerUpdates/{updateId} {
+      allow read: if isRoot() || isDeveloperViewer();
+      allow create: if isRoot() && developerRecord(request.resource.data)
+        && request.resource.data.status in ['draft','review']
+        && request.resource.data.createdBy == email()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedBy == email()
+        && request.resource.data.updatedAt == request.time
+        && audited('developerUpdates~' + updateId, 'developer.create');
+      allow update: if isRoot() && developerRecord(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['title','summary','version','branch','commitSha','status',
+            'updatedBy','updatedAt','approvedBy','approvedAt','rejectedBy','rejectedAt','notes'])
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == email()
+        && request.resource.data.updatedAt == request.time
+        && ((resource.data.status in ['draft','review']
+              && request.resource.data.status in ['draft','review','approved','rejected'])
+            || (resource.data.status == 'rejected'
+              && request.resource.data.status == 'review'))
+        && audited('developerUpdates~' + updateId, 'developer.update');
+      allow delete: if false;
+    }
+    // Public heartbeat is written only by a trusted backend when one exists.
+    // The browser can read health metrics but cannot forge server status.
+    match /developerHealth/{healthId} {
+      allow read: if isRoot() || isDeveloperViewer();
+      allow write: if false;
+    }
+    match /developerSettings/{settingId} {
+      allow read: if isRoot() || isDeveloperViewer();
+      allow write: if false;
+    }
+    match /developerReleases/{releaseId} {
+      allow read: if isRoot() || isDeveloperViewer();
+      allow write: if false;
+    }
+    match /developerTests/{testId} {
+      allow read: if isRoot() || isDeveloperViewer();
+      allow write: if false;
+    }
+    match /developerApprovals/{approvalId} {
+      allow read: if isRoot() || isDeveloperViewer();
+      allow write: if false;
     }
     match /halls/{hallId} {
       allow get: if canHall(hallId);
