@@ -166,7 +166,11 @@ function go() {
         if(!isDeveloperViewer()||!auth.currentUser)throw Error('Quyền Developer không còn hiệu lực.');
         const docRef=doc(db,'developerAccess',auth.currentUser.uid);
         const access=await getDocFromServer(docRef);
-        const ok=access.exists()&&access.data().enabled===true&&access.data().email===me.email;
+        let ok=access.exists()&&access.data().enabled===true&&access.data().email===me.email;
+        if(!access.exists()) {
+          const profile=await getDocFromServer(userRef(me.email));
+          ok=profile.exists()&&profile.data().role==='developer-viewer';
+        }
         if(!ok)throw Error('Quyền Developer đã bị thu hồi hoặc không khớp Firebase.');
         let auditState='không xác định';
         try{await getDocFromServer(doc(db,'system','audit-v215'));auditState='có thể đọc marker';}
