@@ -845,6 +845,8 @@ window.onField = queue;
 window.onFields = queueFields;
 window.checklistCanEdit = () => !!(me && openEvent.eid && !isDeveloperViewer() && halls.has(openEvent.hid));
 window.checklistActor = () => ({ name: me?.name || me?.email || '', email: me?.email || '' });
+// Separate the audit actor from automatic staffing eligibility.
+window.wpChecklistActorEligible = actor => !!actor?.email && !ownerEmail(actor.email.toLowerCase()) && !isDeveloperViewer() && !users.some(u=>u.email===actor.email && !isOperationalAccount(u));
 window.onAfterWorkChange = (id,row) => {
   if (!window.checklistCanEdit() || !AFTER_TASKS.some(t=>t.id===id)) return;
   queue('afterWork.'+id,{...row,updatedBy:me.name||me.email||'',updatedAt:serverTimestamp()});
