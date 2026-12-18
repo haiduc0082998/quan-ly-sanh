@@ -104,3 +104,6 @@ Trong từng tiệc, bấm **+ Thêm hạng mục**, chọn giai đoạn, FOYER/
 
 ### V21.8 – Phân bổ công việc sau tiệc
 12 công việc theo mẫu Excel, lựa chọn nhiều nhân sự hoặc ALL (TRẢ HOA mặc định ALL), lưu riêng từng hạng mục tại `afterWork.<id>`, không sửa checklist cũ. In / PDF A4 ngang. Dữ liệu mẫu: `checklist-demo.html`.
+
+### V21.9 – Công việc sau tiệc: nhân viên nam/nữ và A4
+Chỉ lấy nhân viên từ danh sách nam/nữ, không lấy quản lý/trưởng nhóm. ALL, ALL NAM, ALL NỮ là lựa chọn động; hỗ trợ thêm cá nhân khác nhóm. Bản in 12 hạng mục 2 cột ưu tiên một trang A4 ngang, tự tăng trang nếu nội dung quá dài để tránh cắt chữ.

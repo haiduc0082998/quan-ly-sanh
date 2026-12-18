@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {AFTER_TASKS,afterRoster,afterRow,afterNext,afterAssigned,afterLabel}=require('../JS/after-work.js');
+const {AFTER_TASKS,afterRoster,afterRow,afterNext,afterAssigned,afterLabel,afterPersonSex}=require('../JS/after-work.js');
 test('12 unique tasks, TRẢ HOA defaults to ALL and remains overridable',()=>{
  assert.equal(AFTER_TASKS.length,12);assert.equal(new Set(AFTER_TASKS.map(t=>t.id)).size,12);
  assert.equal(AFTER_TASKS.filter(t=>t.all).length,1);
@@ -9,7 +9,7 @@ test('12 unique tasks, TRẢ HOA defaults to ALL and remains overridable',()=>{
 });
 test('roster uses real party names, normalizes grades, deduplicates and sorts',()=>{
  const p=afterRoster({femaleStaff:'Ngọc Anh - A\nMai - Fulltime\nDung - C\nLỗi',maleStaff:'Huy - B\nNam - 5H',staff:'Ngọc Anh;Nữ;CL;A\nHuy;Nam;B',leaders:'Mr Đức'});
- assert.equal(p.length,6);assert.deepEqual(p.map(x=>x.label),['MAI – FULL','NGỌC ANH – A','DUNG – C','NAM – 5H','HUY – B','MR ĐỨC – LEAD']);
+ assert.equal(p.length,5);assert.deepEqual(p.map(x=>x.label),['MAI – FULL','NGỌC ANH – A','DUNG – C','NAM – 5H','HUY – B']);
 });
 test('multi-select, duplicate prevention, remove, ALL and switching back',()=>{
  const [a,b]=afterRoster({femaleStaff:'Mai - A\nHoa - B'});
@@ -39,4 +39,30 @@ test('app, navigation and print use isolated afterWork field',()=>{
  assert.match(a,/queue\('afterWork\.'\+id/);assert.match(a,/afterApply\(d\.afterWork/);assert.match(a,/afterReset\(\)/);
  assert.match(h,/id="tabChecklist"[\s\S]*id="tabAfterWork"[\s\S]*id="tabCL"/);
  assert.match(d,/section !== 'after'/);assert.match(p,/kind==='after'\?afterWorkPages/);
+});
+test('gender groups are dynamic, combine with individuals and never duplicate a group member',()=>{
+ const [a,b,c]=afterRoster({femaleStaff:'Mai - A\nHoa - B',maleStaff:'Nam - C'});
+ let r=afterNext(afterRow('quet_ban'),'group','Nữ');
+ assert.deepEqual(r.groups,['Nữ']);assert.ok(afterAssigned(r));assert.match(afterLabel(r),/ALL NỮ/);
+ r=afterNext(r,'add',a);assert.equal(r.people.length,0);
+ r=afterNext(r,'add',c);assert.equal(r.people.length,1);assert.match(afterLabel(r),/NAM – C/);
+ r=afterNext(r,'group','Nam');assert.equal(r.all,true);assert.deepEqual(r.people,[]);
+ r=afterNext(r,'group','Nam');assert.equal(r.all,false);assert.deepEqual(r.groups,['Nam']);
+ r=afterNext(r,'removeGroup','Nam');assert.equal(afterAssigned(r),false);
+ r=afterNext(afterNext(afterRow('quet_ban'),'add',b),'group','Nữ');assert.equal(r.people.length,0);
+});
+test('V21.8 existing employee survives but manager is excluded without mutating stored data',()=>{
+ const [p]=afterRoster({maleStaff:'Bình - B'});
+ const manager={id:JSON.stringify(['MR ĐỨC','LEAD','Quản lý']),label:'MR ĐỨC – LEAD'};
+ const raw={quet_ban:{all:false,people:[p,manager]}};
+ const row=afterRow('quet_ban',raw);
+ assert.equal(afterPersonSex(manager),'');assert.equal(raw.quet_ban.people.length,2);assert.equal(row.people.length,1);assert.equal(row.people[0].id,p.id);
+ assert.equal(afterNext(row,'add',manager).people.length,1);
+ assert.equal(afterRoster({staff:'Đức;Nam;LEAD',leaders:'Đức'}).length,0);
+ assert.match(afterLabel(afterRow('tra_hoa')),/nam và nữ/);
+});
+test('gender group survives a Firestore snapshot',()=>{
+ const state={quet_ban:{all:false,groups:['Nam'],people:[{id:JSON.stringify(['MAI','A','Nữ']),label:'MAI – A'}]}};
+ const row=afterRow('quet_ban',state);
+ assert.deepEqual(row.groups,['Nam']);assert.equal(row.people.length,1);assert.match(afterLabel(row),/ALL NAM/);
 });

@@ -1,4 +1,4 @@
-// V21.8 – after-party assignments; one atomic field per task.
+// V21.9 – after-party assignments; one atomic field per task.
 const AFTER_TASKS = Object.freeze([
   {
     "id": "quet_ban",
@@ -84,7 +84,7 @@ function afterRoster(fields=null){
     if(grade==='FULLTIME')grade='FULL';
     if(grade==='SH')grade='5H';
     if(grade==='PARTTIME')grade='PT';
-    if(!name)return;
+    if(!name||!['Nam','Nữ'].includes(sex)||/^(LEAD|LEADER|MANAGER|QUẢN LÝ|QL)$/.test(grade))return;
     const id=JSON.stringify([name,grade,sex]);
     people.set(id,{id,name,grade,sex,label:name+(grade?' – '+grade:'')});
   };
@@ -97,25 +97,42 @@ function afterRoster(fields=null){
     const [name,sex='',type='',grade='']=line.split(/[;\t]/).map(s=>s.trim());
     if(/^(nam|m|nữ|nu|f)$/i.test(sex))add(name,/^(FULLTIME|FULL|5H|SH|SV|A|B|C|PT|PARTTIME)$/i.test(type)?type:grade||type,/^(nam|m)$/i.test(sex)?'Nam':'Nữ');
   }
-  for(const line of val('leaders').split(/\r?\n/))if(line.trim())add(line,'LEAD','Quản lý');
-  const ranks=['FULL','LEAD','5H','A','B','C','SV','PT'];
+  const ranks=['FULL','5H','A','B','C','SV','PT'];
   const rank=p=>{const n=ranks.indexOf(p.grade);return n<0?99:n;};
   const gender=p=>p.sex==='Nữ'?0:p.sex==='Nam'?1:2;
   return [...people.values()].sort((a,b)=>gender(a)-gender(b)||rank(a)-rank(b)||a.name.localeCompare(b.name,'vi'));
 }
+// Employee identity and gender are encoded in V21.8 IDs. Historic manager
+// assignments are excluded from this module without migrating the event document.
+function afterPersonSex(p){
+  try{
+    const [name,grade,sex]=JSON.parse(p.id);
+    return typeof name==='string'&&name.trim()&&typeof grade==='string'&&
+      !/^(LEAD|LEADER|MANAGER|QUẢN LÝ|QL)$/i.test(grade)&&['Nam','Nữ'].includes(sex)?sex:'';
+  }catch{return '';}
+}
+const AFTER_GROUPS=['Nữ','Nam'];
+function afterNormalize(raw={}){
+  const groups=AFTER_GROUPS.filter(sex=>Array.isArray(raw.groups)&&raw.groups.includes(sex));
+  if(raw.all===true||groups.length===2)return {all:true,groups:[],people:[]};
+  const people=Array.isArray(raw.people)?raw.people.filter(p=>p&&typeof p.id==='string'&&typeof p.label==='string'&&afterPersonSex(p)&&!groups.includes(afterPersonSex(p))):[];
+  return {all:false,groups,people:[...new Map(people.map(p=>[p.id,{id:p.id,label:p.label}])).values()]};
+}
 function afterRow(id,state=afterState){
-  const t=AFTER_TASKS.find(t=>t.id===id);if(!t)return {all:false,people:[]};
-  const raw=state[id];
-  if(!raw)return {all:t.all,people:[]};
-  const people=Array.isArray(raw.people)?raw.people.filter(p=>p&&typeof p.id==='string'&&typeof p.label==='string'):[];
-  return {all:raw.all===true,people:raw.all===true?[]:[...new Map(people.map(p=>[p.id,{id:p.id,label:p.label}])).values()]};
+  const t=AFTER_TASKS.find(t=>t.id===id);
+  return afterNormalize(t?(state[id]||{all:t.all}):{});
 }
 function afterNext(row,action,person){
-  if(action==='all')return {all:true,people:[]};
-  if(action==='clear')return {all:false,people:[]};
-  if(action==='remove')return {all:false,people:row.people.filter(p=>p.id!==person)};
-  if(action==='add'&&person&&typeof person.id==='string'){
-    return {all:false,people:[...new Map([...row.people,{id:person.id,label:person.label}].map(p=>[p.id,p])).values()]};
+  row=afterNormalize(row);
+  if(action==='all')return afterNormalize({all:true});
+  if(action==='clear')return afterNormalize();
+  if(action==='group'&&AFTER_GROUPS.includes(person)){
+    return afterNormalize({groups:[...row.groups,person],people:row.people});
+  }
+  if(action==='removeGroup')return afterNormalize({...row,groups:row.groups.filter(sex=>sex!==person)});
+  if(action==='remove')return afterNormalize({...row,people:row.people.filter(p=>p.id!==person)});
+  if(action==='add'&&person&&typeof person.id==='string'&&afterPersonSex(person)){
+    return afterNormalize({groups:row.groups,people:[...row.people,{id:person.id,label:person.label}]});
   }
   return row;
 }
@@ -135,14 +152,18 @@ function afterWrite(id,action,person){
   window.onAfterWorkChange?.(id,row);
   afterRender();
 }
-function afterAssigned(row){return row.all||row.people.length>0;}
-function afterLabel(row){return row.all?'ALL – Tất cả nhân sự':row.people.map(p=>p.label).join('\n')||'Chưa phân công';}
+function afterAssigned(row){return row.all||row.groups.length>0||row.people.length>0;}
+function afterGroupLabel(sex){return 'ALL '+sex.toLocaleUpperCase('vi')+' – Tất cả nhân viên '+sex.toLocaleLowerCase('vi');}
+function afterLabels(row){
+  return row.all?['ALL – Tất cả nhân viên nam và nữ']:[...row.groups.map(afterGroupLabel),...row.people.map(p=>p.label)];
+}
+function afterLabel(row,separator='\n'){return afterLabels(row).join(separator)||'Chưa phân công';}
 function afterRender(){
   if(typeof $!=='function')return;
   const tab=$('afterWorkTab'),root=$('afterWorkTasks');if(!tab||tab.hidden||!root)return;
   const roster=afterRoster(),editable=afterCanEdit(),rows=AFTER_TASKS.map(t=>afterRow(t.id));
   const signature=JSON.stringify([roster,editable,rows]);if(signature===afterSignature)return;afterSignature=signature;
-  $('afterWorkSummary').textContent=rows.filter(afterAssigned).length+'/'+AFTER_TASKS.length+' công việc đã phân công · '+roster.length+' nhân sự trong danh sách tiệc';
+  $('afterWorkSummary').textContent=rows.filter(afterAssigned).length+'/'+AFTER_TASKS.length+' công việc đã phân công · '+roster.length+' nhân viên · '+roster.filter(p=>p.sex==='Nữ').length+' nữ · '+roster.filter(p=>p.sex==='Nam').length+' nam';
   const create=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;return el;};
   const fragment=document.createDocumentFragment();
   AFTER_TASKS.forEach((t,i)=>{
@@ -150,13 +171,13 @@ function afterRender(){
     card.append(create('h3','',t.title));
     const [timing,...detail]=t.description.split('\n');
     card.append(create('p','after-timing',timing),create('p','after-detail',detail.join('\n')));
-    const label=create('label','after-label','Nhân sự phụ trách');
+    const label=create('label','after-label','Nhân viên phụ trách');
     const selected=create('div','after-chips');
-    const chips=row.all?[{id:'ALL',label:'ALL – Tất cả nhân sự'}]:row.people;
+    const chips=row.all?[{id:'ALL',label:afterLabels(row)[0],action:'clear'}]:[...row.groups.map(sex=>({id:sex,label:afterGroupLabel(sex),action:'removeGroup'})),...row.people.map(p=>({...p,action:'remove'}))];
     if(!chips.length)selected.append(create('span','hint','Chưa phân công'));
     for(const p of chips){
       const chip=create('span','after-chip',p.label);
-      if(editable){const b=create('button','after-remove','×');b.type='button';b.setAttribute('aria-label','Bỏ '+p.label);b.onclick=()=>afterWrite(t.id,row.all?'clear':'remove',p.id);chip.append(b);}
+      if(editable){const b=create('button','after-remove','×');b.type='button';b.setAttribute('aria-label','Bỏ '+p.label);b.onclick=()=>afterWrite(t.id,p.action,p.id);chip.append(b);}
       selected.append(chip);
     }
     card.append(selected);
@@ -164,9 +185,14 @@ function afterRender(){
       const sel=create('select','after-select');sel.id='after-select-'+t.id;
       label.htmlFor=sel.id;card.insertBefore(label,selected);
       const option=(v,txt,disabled=false)=>{const o=create('option','',txt);o.value=v;o.disabled=disabled;return o;};
-      sel.append(option('','+ Chọn nhân sự phụ trách'),option('ALL','ALL – Tất cả nhân sự',row.all));
-      for(const p of roster)sel.append(option(p.id,p.label+' ('+p.sex+')',row.people.some(x=>x.id===p.id)));
-      sel.onchange=()=>{const v=sel.value;sel.value='';if(v==='ALL')afterWrite(t.id,'all');else {const p=roster.find(p=>p.id===v);if(p)afterWrite(t.id,'add',p);}};
+      sel.append(option('','+ Chọn nhân viên phụ trách'),option('ALL','ALL – Tất cả nhân viên',row.all),
+        ...AFTER_GROUPS.map(sex=>option('GROUP:'+sex,afterGroupLabel(sex),row.groups.includes(sex))));
+      for(const sex of AFTER_GROUPS){
+        const group=create('optgroup');group.label='Nhân viên '+sex.toLocaleLowerCase('vi');
+        for(const p of roster.filter(p=>p.sex===sex))group.append(option(p.id,p.label,row.groups.includes(sex)||row.people.some(x=>x.id===p.id)));
+        if(group.children.length)sel.append(group);
+      }
+      sel.onchange=()=>{const v=sel.value;sel.value='';if(v==='ALL')afterWrite(t.id,'all');else if(v.startsWith('GROUP:'))afterWrite(t.id,'group',v.slice(6));else {const p=roster.find(p=>p.id===v);if(p)afterWrite(t.id,'add',p);}};
       card.append(sel);
       if(!roster.length)card.append(create('p','hint','Nhập danh sách nhân sự trong tab Phân bổ nhân sự để chọn tên.'));
     }else card.insertBefore(label,selected);
@@ -174,4 +200,4 @@ function afterRender(){
   });
   root.replaceChildren(fragment);
 }
-if(typeof module!=='undefined')module.exports={AFTER_TASKS,afterRoster,afterRow,afterNext,afterAssigned,afterLabel};
+if(typeof module!=='undefined')module.exports={AFTER_TASKS,afterRoster,afterRow,afterNext,afterAssigned,afterLabel,afterNormalize,afterPersonSex};

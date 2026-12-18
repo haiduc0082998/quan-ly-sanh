@@ -204,8 +204,59 @@ function checklistColor(row,i){
  const state=String(row[i]).split('\n')[0];
  return state==='Đã làm'?{fill:'#d0efdd',color:'#176441'}:state==='Không áp dụng'?{fill:'#e1e6ea',color:'#4e6474'}:{fill:'#fff0cc',color:'#865d05'};
 }
+// A compact, two-column 12-task form. Measure before drawing so no names
+// or instructions are clipped; keep an 8pt-equivalent minimum print font.
+function afterWorkLayout(c,rows,width,available){
+ const gap=8,pad=10;
+ const make=(r,size)=>{
+  const blocks=[
+   {value:r.title,size:size+2,bold:true,color:INK,gap:3},
+   {value:r.timing,size,bold:true,color:'#805311',gap:3},
+   {value:r.detail,size,bold:false,color:INK,gap:4},
+   {value:'NV: '+r.names,size:size+1,bold:true,color:r.assigned?'#14563e':'#865d05',fill:r.assigned?'#e0f3ec':'#fff2ce',gap:0}
+  ];
+  for(const b of blocks)b.height=wrap(c,b.value,width-2*pad,b.size,b.bold).length*b.size*1.26;
+  return {...r,blocks,height:2*pad+blocks.reduce((h,b)=>h+b.height+b.gap,0)};
+ };
+ for(let size=21;size>=16;size--){
+  const all=rows.map(r=>make(r,size));
+  const half=Math.ceil(all.length/2),columns=[all.slice(0,half),all.slice(half)];
+  const heights=columns.map(col=>col.reduce((h,r)=>h+r.height,0)+gap*Math.max(0,col.length-1));
+  if(Math.max(...heights)<=available)return {columns,heights,size,gap,pad};
+ }
+ return null;
+}
 function afterWorkPages(){
- return tablePages('PHÂN BỔ CÔNG VIỆC SAU TIỆC',AFTER_TASKS.filter(t=>afterAssigned(afterRow(t.id))).length+'/'+AFTER_TASKS.length+' công việc đã phân công',['Công việc','Nội dung / thời điểm','Nhân sự phụ trách'],[310,800,490],AFTER_TASKS.map(t=>[t.title,t.description,afterLabel(afterRow(t.id))]),(row,i)=>i===2?{fill:row[2]==='Chưa phân công'?'#fff2ce':'#e0f3ec'}:null);
+ const rows=AFTER_TASKS.map(t=>{
+  const r=afterRow(t.id),[timing,...detail]=t.description.split('\n');
+  return {title:t.title,timing,detail:detail.join(' · '),names:afterLabel(r,' · '),assigned:afterAssigned(r)};
+ });
+ const sub=rows.filter(r=>r.assigned).length+'/'+rows.length+' công việc đã phân công · Chỉ nhân viên nam / nữ';
+ const title='PHÂN BỔ CÔNG VIỆC SAU TIỆC';
+ const p=page(title,sub),gutter=12,w=(W-2*M-gutter)/2,available=H-55-p.y;
+ const layout=afterWorkLayout(p.c,rows,w,available);
+ if(!layout){
+  p.canvas.width=1;p.canvas.height=1;
+  return tablePages(title,sub,['Công việc','Nội dung / thời điểm','Nhân viên phụ trách'],[310,800,490],rows.map(r=>[r.title,r.timing+'\n'+r.detail,r.names]),(row,i)=>i===2?{fill:row[2]==='Chưa phân công'?'#fff2ce':'#e0f3ec'}:null);
+ }
+ const {columns,heights,gap,pad}=layout;
+ for(let col=0;col<columns.length;col++){
+  let y=p.y,x=M+col*(w+gutter);
+  // Equalize the bottom edge of both columns by distributing unused height.
+  const extra=Math.max(0,(Math.max(...heights)-heights[col])/Math.max(1,columns[col].length));
+  for(const r of columns[col]){
+   const h=r.height+extra;
+   box(p.c,x,y,w,h,'#fff',LINE);
+   let yy=y+pad;
+   for(const b of r.blocks){
+    if(b.fill){yy=y+h-pad-b.height;box(p.c,x+4,yy-3,w-8,b.height+6,b.fill,'#d3dfd8');}
+    text(p.c,b.value,x+pad,yy,w-2*pad,b.size,b.bold,b.color);
+    yy+=b.height+b.gap;
+   }
+   y+=h+gap;
+  }
+ }
+ return [p];
 }
 function checklistPages(){
  const stats=checkStats(),sub='Đã làm '+stats.done+' · Không áp dụng '+stats.na+' · Chưa làm '+stats.pending+' · Chưa giao '+stats.unassigned+' · Tổng '+stats.total;
@@ -230,7 +281,7 @@ function open(kind){
   const link=$('printDownload');link.href=prepared.url;link.download=name;
   $('printOpenFile').href=prepared.url;
   $('printTitle').textContent='Xem trước · '+pages.length+' trang A4 ngang';
-  status('Bản chụp tại thời điểm mở xem trước. Để cập nhật dữ liệu, đóng rồi mở lại.');
+  status(kind==='after'&&pages.length>1?'Danh sách quá dài để in rõ trên một trang A4. PDF được chia trang tự động, không cắt mất nội dung.':'Bản chụp tại thời điểm mở xem trước. Để cập nhật dữ liệu, đóng rồi mở lại.');
   document.body.classList.add('print-report-open');$('printCenter').showModal();
  }catch(e){close();alert(e.message||'Không tạo được bản in.');}
 }
@@ -241,7 +292,7 @@ async function share(){
   else status('Thiết bị không hỗ trợ chia sẻ file trực tiếp. Nhấn Tải PDF rồi chia sẻ từ Tệp/Downloads.');
  }catch(e){if(e.name!=='AbortError')status('Không thể chia sẻ trực tiếp. Bạn vẫn có thể tải PDF và chia sẻ từ Tệp.');}
 }
-if(typeof module!=='undefined')module.exports={jpegPDF,wrap,paint,parts,blockFor,card,checklistColor};
+if(typeof module!=='undefined')module.exports={jpegPDF,wrap,paint,parts,blockFor,card,checklistColor,afterWorkLayout};
 if(typeof document!=='undefined'){
  window.wpPrintOpen=open;
  $('printClose').onclick=close;

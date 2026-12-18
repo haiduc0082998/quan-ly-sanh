@@ -51,3 +51,15 @@ test('checklist colors reflect completed, conditional and pending states',()=>{
  assert.equal(checklistColor(['','','','Không áp dụng'],3).fill,'#e1e6ea');
  assert.equal(checklistColor(['','','','Chưa làm'],3).fill,'#fff0cc');
 });
+
+test('12-task compact A4 layout fits common assignments and does not clip excessive names',()=>{
+ const {AFTER_TASKS}=require('../JS/after-work.js');
+ const {afterWorkLayout}=require('../JS/print-center.js');
+ const c={font:'',measureText(s){return {width:[...s].length*Number(this.font.match(/(\d+)px/)?.[1]||16)*.53};}};
+ const rows=AFTER_TASKS.map(t=>{const [timing,...detail]=t.description.split('\n');return {title:t.title,timing,detail:detail.join(' · '),names:'ALL NAM · VĂN TÂM – A · THU HƯƠNG – B · NGỌC ANH – A',assigned:true};});
+ const layout=afterWorkLayout(c,rows,794,950);
+ assert.ok(layout);assert.equal(layout.columns.flat().length,12);assert.ok(layout.size>=16);assert.ok(layout.heights.every(h=>h<=950));
+ assert.ok(layout.columns.flat().every(r=>r.blocks.length===4&&r.blocks[3].value.includes('THU HƯƠNG')));
+ const excessive=rows.map(r=>({...r,names:'TRẦN NGUYỄN VĂN TÂM – A · '.repeat(300)}));
+ assert.equal(afterWorkLayout(c,excessive,794,950),null);
+});

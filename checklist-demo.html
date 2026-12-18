@@ -12,9 +12,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=after-work-v21-8">
+<link rel="stylesheet" href="CSS/style.css?v=after-work-v21-9">
 </head>
-<body><header>WP SMART F&amp;B · V21.8 · Bản thử</header><main><p>Dữ liệu mẫu chỉ dùng để thử, được đặt lại khi tải lại trang. <a href="./?build=21.8">Mở web chính</a></p><section id="vEvent">
+<body><header>WP SMART F&amp;B · V21.9 · Bản thử</header><main><p>Dữ liệu mẫu chỉ dùng để thử, được đặt lại khi tải lại trang. <a href="./?build=21.9">Mở web chính</a></p><section id="vEvent">
     <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" hidden id="btnDelEvent">Xóa tiệc</button></div>
     <nav class="tabs event-tabs" aria-label="Chức năng tiệc"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button><button id="tabAfterWork" aria-pressed="false" onclick="tab('after')">Công việc sau tiệc</button><button id="tabCL" aria-pressed="false" onclick="tab('cl')">Danh sách CL</button></nav>
 
@@ -82,8 +82,8 @@
       <section class="check-team-summary"><h3>Tiến độ theo incharge · toàn bộ tiệc</h3><div class="check-table-wrap"><table><thead><tr><th>Incharge</th><th>Tổng mục</th><th>Đã làm</th><th>Không áp dụng</th><th>Chưa làm</th></tr></thead><tbody id="checkByOwner"></tbody></table></div></section>
     </section>
     <section id="afterWorkTab" class="panel after-panel" hidden>
-      <div class="after-heading"><div><h2>Phân bổ công việc sau tiệc</h2><p id="afterWorkSummary" role="status" class="hint"></p></div><button type="button" class="secondary" onclick="wpPrintOpen('after')">Xem trước / PDF</button></div>
-      <p class="hint">Chọn từng nhân sự để giao nhiều người cho một công việc. ALL áp dụng cho toàn bộ nhân sự; nhấn × để bỏ lựa chọn.</p>
+      <div class="after-heading"><div><h2>Phân bổ công việc sau tiệc</h2><p id="afterWorkSummary" role="status" class="hint"></p></div><button type="button" class="secondary" onclick="wpPrintOpen('after')">In A4 / PDF</button></div>
+      <p class="hint">Chỉ chọn nhân viên nam, nữ. ALL = tất cả nhân viên; ALL NAM / ALL NỮ = cả nhóm theo giới tính. Chọn thêm từng tên nếu cần; nhấn × để bỏ lựa chọn.</p>
       <div id="afterWorkTasks" class="after-grid"></div>
     </section>
     <section id="clTab" class="panel cl-panel" hidden>
@@ -112,14 +112,14 @@
   <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
-<script src="JS/phan-bo.js?v=after-work-v21-8"></script>
-<script src="JS/dem-khach.js?v=after-work-v21-8"></script>
-<script src="JS/cl-data.js?v=after-work-v21-8"></script>
-<script src="JS/danh-sach-cl.js?v=after-work-v21-8"></script>
-<script src="JS/checklist.js?v=after-work-v21-8"></script>
-<script src="JS/after-work.js?v=after-work-v21-8"></script>
-<script src="JS/print-center.js?v=after-work-v21-8"></script>
-<script src="JS/diagram-zoom.js?v=after-work-v21-8"></script>
+<script src="JS/phan-bo.js?v=after-work-v21-9"></script>
+<script src="JS/dem-khach.js?v=after-work-v21-9"></script>
+<script src="JS/cl-data.js?v=after-work-v21-9"></script>
+<script src="JS/danh-sach-cl.js?v=after-work-v21-9"></script>
+<script src="JS/checklist.js?v=after-work-v21-9"></script>
+<script src="JS/after-work.js?v=after-work-v21-9"></script>
+<script src="JS/print-center.js?v=after-work-v21-9"></script>
+<script src="JS/diagram-zoom.js?v=after-work-v21-9"></script>
 
 <script>
 window.CL_DEMO=true;
