@@ -129,10 +129,10 @@ addEventListener('online', showSync);
 addEventListener('offline', showSync);
 
 /* ---------- Màn hình ---------- */
-const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit'];
+const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit', 'vDeveloper'];
 function show(id) {
   VIEWS.forEach((v) => ($(v).hidden = v !== id));
-  const nav = id === 'vUsers' ? 'users' : id === 'vAudit' ? 'audit' : 'home';
+  const nav = id === 'vUsers' ? 'users' : id === 'vAudit' ? 'audit' : id === 'vDeveloper' ? 'developer' : 'home';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
 }
 function problem(text) {
@@ -144,6 +144,7 @@ let route = { hid: null, eid: null, page: 'home' };
 function readRoute() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
   if (p[0] === 'lich-su') return { page: 'audit', hid: null, eid: null };
+  if (p[0] === 'developer') return { page: 'developer', hid: null, eid: null };
   if (p[0] === 'phan-quyen') return { page: 'users', hid: null, eid: null };
   if (p[0] === 'sanh' && p[1]) return { page: p[2] === 'tiec' && p[3] ? 'event' : 'hall', hid: p[1], eid: p[3] || null, checklist: p[4] === 'checklist' };
   return { page: 'home', hid: null, eid: null };
@@ -156,6 +157,25 @@ function go() {
   if (next.eid !== openEvent.eid || next.hid !== openEvent.hid) closeEvent();
   if (next.page !== 'hall' || next.hid !== openHall.hid) closeHall();
   route = next;
+  if (route.page === 'developer') {
+    if (!isDeveloperViewer()) return (location.hash = '#/');
+    show('vDeveloper');
+    window.wpDeveloperConsoleInit?.({
+      email:me.email,uid:auth.currentUser?.uid||'',role:me.role,enabled:true,build:'WP SMART F&B V22.2 · Browser / Firebase',
+      check:async()=>{
+        if(!isDeveloperViewer()||!auth.currentUser)throw Error('Quyền Developer không còn hiệu lực.');
+        const docRef=doc(db,'developerAccess',auth.currentUser.uid);
+        const access=await getDocFromServer(docRef);
+        const ok=access.exists()&&access.data().enabled===true&&access.data().email===me.email;
+        if(!ok)throw Error('Quyền Developer đã bị thu hồi hoặc không khớp Firebase.');
+        let auditState='không xác định';
+        try{await getDocFromServer(doc(db,'system','audit-v215'));auditState='có thể đọc marker';}
+        catch(e){auditState=e.code||'không thể đọc';}
+        return 'Firebase: kết nối thành công · Quyền Developer: hợp lệ · Audit marker: '+auditState+' · Môi trường: LIVE chỉ xem (TEST chỉ trong trình duyệt).';
+      }
+    });
+    return;
+  }
   if (route.page === 'audit') {
     if (!isOwner()) return (location.hash = '#/');
     show('vAudit'); loadDeveloperAccess(); return loadAudit();
@@ -303,6 +323,7 @@ function applyMe(user, email, d) {
   $('btnAddEvent').hidden = isDeveloperViewer();
   $('viewerNote').hidden = !isDeveloperViewer();
   $('navAudit').hidden = !isOwner();
+  $('navDeveloper').hidden = !isDeveloperViewer();
   $('btnDelEvent').hidden = !isOwner();
   $('btnDelHall').hidden = !isOwner() || !editing;
   $('auditSetup').hidden = !isOwner() || auditEnabled;
@@ -369,7 +390,7 @@ function watchHalls() {
 }
 function hallsChanged() {
   if (route.page === 'users') return drawUsers();
-  if (route.page === 'audit') return;
+  if (route.page === 'audit' || route.page === 'developer') return;
   if (openEvent.eid && halls.has(openEvent.hid)) {
     $('venue').value = halls.get(openEvent.hid).name;
     return drawEventHead();
