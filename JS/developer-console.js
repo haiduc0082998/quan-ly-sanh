@@ -1,4 +1,4 @@
-/* WP SMART F&B V22.2 — Developer testing console.
+/* WP SMART F&B V22.4 — Developer testing console.
    Test-only data and events stay in this browser session; never modify production Firestore. */
 (function(){
 'use strict';
@@ -39,7 +39,7 @@ function renderContext(){
  txt('devBuild',context.build);
 }
 function initialize(api){
- context=api;renderContext();
+ context=api;renderContext();renderRole();renderEvents();renderLogs();
  if($('devConsoleBound'))return;
  const marker=document.createElement('span');marker.id='devConsoleBound';marker.hidden=true;$('vDeveloper').append(marker);
  $('devRole').addEventListener('change',e=>{state.role=e.target.value;renderRole();log('Mô phỏng vai trò',roles[state.role].label);});
@@ -56,7 +56,7 @@ function initialize(api){
   catch(e){diag('Lỗi: '+(e.message||e));log('Chẩn đoán','Thất bại');}
  };
  $('devExportTest').onclick=()=>{
-  const body=JSON.stringify({version:'22.2',exportedAt:new Date().toISOString(),flags:state.flags,roleSimulation:state.role,events:state.events,logs:state.logs},null,2);
+  const body=JSON.stringify({version:'22.4',exportedAt:new Date().toISOString(),flags:state.flags,roleSimulation:state.role,events:state.events,logs:state.logs},null,2);
   const a=document.createElement('a');const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
   a.href=url;a.download='wp-smart-fb-test-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   log('Xuất TEST','Tải bản JSON của phiên kiểm thử');
@@ -69,5 +69,13 @@ function initialize(api){
  };
  renderRole();renderEvents();renderLogs();
 }
+window.wpDeveloperConsoleReset=()=>{
+ context=null;state.events=[];state.logs=[];state.role='developer-viewer';state.flags={mockBeo:false,strictReadOnly:true};
+ for(const id of ['devIdentity','devAccountRole','devBuild','devDiagnostic'])txt(id,'');
+ if($('devRole'))$('devRole').value=state.role;
+ if($('devMockBeo'))$('devMockBeo').checked=false;
+ if($('devStrictReadonly'))$('devStrictReadonly').checked=true;
+ renderRole();renderEvents();renderLogs();
+};
 window.wpDeveloperConsoleInit=initialize;
 })();
