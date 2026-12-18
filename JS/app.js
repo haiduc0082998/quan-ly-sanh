@@ -174,7 +174,30 @@ function go() {
     if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,build:'WP SMART F&B V22.4 · Browser / Firebase',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V22.7 · Developer Control Center',
+      updates:{
+        async list(){if(!canDeveloper())throw Error('Không có quyền Developer.');const q=await getDocs(query(collection(db,'developerUpdates'),orderBy('createdAt','desc'),limit(50)));return q.docs.map(x=>({id:x.id,...x.data()}));},
+        async create(item){if(!isOwner()||!ownerDev)throw Error('Chỉ Chủ sở hữu – Developer được đăng cập nhật.');
+          const ref=doc(collection(db,'developerUpdates'));const batch=writeBatch(db);
+          auditSet(batch,ref,{title:item.title,summary:item.summary,version:item.version,branch:item.branch,commitSha:item.commitSha,status:'review',notes:'',createdBy:me.email,createdAt:serverTimestamp(),updatedBy:me.email,updatedAt:serverTimestamp()},'developer.create',item.title);
+          await batch.commit();return ref.id;},
+        async decide(id,status){if(!isOwner()||!ownerDev)throw Error('Chỉ Chủ sở hữu – Developer được phê duyệt.');
+          if(!['approved','rejected'].includes(status))throw Error('Trạng thái không hợp lệ.');
+          const ref=doc(db,'developerUpdates',id);const snap=await getDocFromServer(ref);
+          if(!snap.exists()||!['draft','review'].includes(snap.data().status))throw Error('Bản cập nhật không còn chờ duyệt.');
+          const patch={status,updatedBy:me.email,updatedAt:serverTimestamp()};
+          patch[status==='approved'?'approvedBy':'rejectedBy']=me.email;
+          patch[status==='approved'?'approvedAt':'rejectedAt']=serverTimestamp();
+          await commitUpdate(ref,patch,'developer.update',id+' '+status);
+        }
+      },
+      async health(){if(!canDeveloper()||!auth.currentUser)throw Error('Không có quyền Developer.');
+        const start=performance.now();
+        const marker=await getDocFromServer(doc(db,'system','audit-v215'));
+        const latency=Math.round(performance.now()-start);
+        const data={firebase:'Truy cập thành công · '+latency+' ms',auditMarker:marker.exists()?'Hiện hữu':'Không có tài liệu marker',halls:'—',users:'—'};
+        if(isOwner()){const [hs,us]=await Promise.all([getDocs(collection(db,'halls')),getDocs(collection(db,'users'))]);data.halls=hs.size;data.users=us.size;}
+        return data;},
       check:async()=>{
         if(!canDeveloper()||!auth.currentUser)throw Error('Quyền Developer không còn hiệu lực.');
         if(isOwner()){
