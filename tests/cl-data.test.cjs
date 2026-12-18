@@ -26,9 +26,11 @@ test('CL phone preserves leading zero, recovers numeric and international VN for
   assert.equal(D.phone('javascript:alert(1)').href,'');
   assert.equal(D.phone('').href,'');
 });
-test('CL short name preserves two last words, single name and spaces',()=>{
-  assert.equal(D.shortName(' Trần  Văn Tâm '),'Văn Tâm');
-  assert.equal(D.shortName('Tâm'),'Tâm');
+test('CL short name uppercases last two words while preserving accents and spaces',()=>{
+  assert.equal(D.shortName(' Trần  Văn Tâm '),'VĂN TÂM');
+  assert.equal(D.shortName('Tâm'),'TÂM');
+  assert.equal(D.shortName('Nguyễn Thị Đỗ Mỹ'),'ĐỖ MỸ');
+  assert.equal(D.shortName('Lê ngọc ánh'.normalize('NFD')),'NGỌC ÁNH');
 });
 test('CL sort women first A B C, men A B C, other grades last and stable',()=>{
   const input=[['M C','nam','C'],['N B','NỮ','B'],['N X','nữ','SV'],['M A','NAM','A'],['N A','Nữ','A'],['M B','Nam','B'],['N C','NU','C'],['N A2','Nữ','A']];
@@ -78,4 +80,10 @@ test('CL revalidates changed row criteria when source changes between index and 
   const idx={title:'Sheet',cols:[['18.12.2026'],['FELIX 1'],['CHIỀU']]};
   const out=await D.read('mock',idx,{date:'2026-12-18',hall:'Felix 1',shift:'Chiều'},undefined,async()=>({ok:true,json:async()=>({valueRanges:[{values:[['18.12.2026'],['WRONG PERSON']]},{values:[['NỮ']]},{values:[['0932342052'],['A'],['NORA 1']]},{values:[['CHIỀU']]}]})}));
   assert.deepEqual(out,[]);
+});
+
+test('CL uppercase short name and grade are identical for display and copy, preserving source name',()=>{
+  const rows=D.normalizeRows([{name:'Trần Văn Tâm',gender:'Nam',rank:'a'},{name:'Lê Thị Ánh',gender:'Nữ',rank:'b'},{name:'Phạm Đỗ Minh',gender:'Nam'}]);
+  assert.deepEqual(rows.map(r=>r.name),['Lê Thị Ánh','Trần Văn Tâm','Phạm Đỗ Minh']);
+  assert.deepEqual(rows.map(r=>r.short),['THỊ ÁNH - B','VĂN TÂM - A','ĐỖ MINH - CHƯA HẠNG']);
 });

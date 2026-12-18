@@ -36,7 +36,7 @@
     else if(/^[1-9]\d{8}$/.test(n))n='0'+n;
     return /^0\d{9,10}$/.test(n)?{display:n,href:'tel:'+n}:{display:source,href:''};
   }
-  const shortName=name=>clean(name).split(' ').slice(-2).join(' ');
+  const shortName=name=>clean(name).split(' ').slice(-2).join(' ').normalize('NFC').toLocaleUpperCase('vi-VN');
   const rank=v=>clean(v).toUpperCase();
   const sexOrder=v=>v==='Nữ'?0:v==='Nam'?1:2;
   const rankOrder=v=>({A:0,B:1,C:2})[v]??3;
@@ -60,7 +60,7 @@
     for(const x of raw){
       const name=clean(x.name);if(!name)continue;
       const g=gender(x.gender),p=phone(x.phone),r=rank(x.rank);
-      const row={name,gender:g,phone:p.display,tel:p.href,rank:r,short:shortName(name)+' - '+(r||'Chưa hạng')};
+      const row={name,gender:g,phone:p.display,tel:p.href,rank:r,short:shortName(name)+' - '+(r||'CHƯA HẠNG')};
       // Only collapse exact repeated entries; don't merge namesakes with different phone/rank.
       const key=JSON.stringify([fold(name),g,p.display,r]);
       if(seen.has(key))continue;

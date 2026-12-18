@@ -71,3 +71,5 @@ Tab Danh sách CL cạnh Checklist: chọn ngày, sảnh, ca, lấy họ tên, s
 - Mỗi quản lý cấp quyền Google Sheets chỉ đọc khi bấm Kết nối hoặc Lấy danh sách lần đầu; Firebase xác thực lại cùng một tài khoản đang đăng nhập. Không mở quyền chia sẻ công khai Sheet. OAuth scope chỉ đọc áp dụng cho các Sheets mà chính tài khoản đã có quyền truy cập; mã này chỉ đọc ID nguồn nêu trên. API token và kết quả CL chỉ nằm trong RAM của trang; không đưa số điện thoại lên Firestore hoặc localStorage. Chỉ lấy B/L/O để lập chỉ mục, sau đó C/E/J/K của các dòng khớp, đọc lại B/L/O để xác nhận tiêu chí không đổi. Không truy cập CCCD. Quyền truy cập Sheet vẫn do Google quản lý.
 - Không đổi Firestore Rules V21.5, sơ đồ, đếm khách, checklist hay cấu trúc dữ liệu tiệc. CL không có thao tác ghi dữ liệu hay nhật ký sửa tiệc.
 - [Bản thử giao diện CL](./checklist-demo.html?build=21.6) chỉ có dữ liệu giả; không cần đăng nhập. 
+
+V21.6.1: Tên rút gọn - Hạng tự động IN HOA, giữ nguyên dấu tiếng Việt và họ tên nguồn; nội dung sao chép đồng nhất với cột Tên - Hạng.
