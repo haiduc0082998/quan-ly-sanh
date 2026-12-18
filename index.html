@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=22.3">
+<link rel="stylesheet" href="CSS/style.css?v=22.4">
 <style>.dev-console-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.dev-console-grid .panel{min-width:0}.dev-console-grid .panel h2{margin-top:0}.dev-console-grid .panel button{margin:5px 5px 5px 0}.dev-console-grid .panel select{display:block;width:100%;margin-top:8px}.dev-console-grid .dev-check{display:block;margin:12px 0}.dev-record{padding:8px 0;border-bottom:1px solid #ddd}.dev-record small{display:block;margin-top:3px}#devMockList{padding-left:22px}</style>
 </head>
 <body>
@@ -67,7 +67,7 @@
   </section>
 
   <section id="vDeveloper" hidden>
-    <div class="head"><div><h1>Developer Console · V22.3</h1><p class="hint">Công cụ kỹ thuật dành cho tài khoản Developer được Firebase xác minh. Dữ liệu giả lập và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; không thay đổi vận hành thật.</p></div></div>
+    <div class="head"><div><h1>Developer Console · V22.4</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
     <div class="dev-console-grid">
       <section class="panel"><h2>Account Inspector</h2><p id="devIdentity" class="hint"></p><p id="devAccountRole"></p><p class="hint">Quyền thực tế do Firebase Rules kiểm soát; bảng này không cấp hoặc thu hồi quyền.</p></section>
       <section class="panel"><h2>Role Simulator</h2><label>Vai trò mô phỏng<select id="devRole"><option value="developer-viewer">Developer</option><option value="main">Admin chính</option><option value="sub">Admin phụ</option><option value="owner">Chủ sở hữu</option></select></label><p id="devRoleResult" role="status"></p><p class="hint">Chỉ xem mô phỏng; không giả mạo đăng nhập hay thay đổi vai trò thật.</p></section>
@@ -78,9 +78,10 @@
     </div>
   </section>
   <section id="vAudit" hidden>
-    <div class="head"><div><h1>Lịch sử hoạt động</h1><p class="hint">Chỉ chủ sở hữu xem được. Ghi theo tài khoản Google và thời gian máy chủ từ khi Rules V21.5 được bật.</p></div><button type="button" class="secondary" id="auditReload">Làm mới</button></div>
+    <div class="head"><div><h1>Lịch sử hoạt động LIVE</h1><p class="hint">Chỉ chủ sở hữu xem được. Nhật ký bảo mật (đăng nhập, phân quyền) tách bộ lọc với nhật ký vận hành; cả hai được giữ nguyên trên Firebase và không trộn với phiên TEST.</p></div><button type="button" class="secondary" id="auditReload">Làm mới</button></div>
     <div class="panel audit-filters">
       <label>Tìm tài khoản, sảnh, tiệc<input id="auditSearch" type="search" placeholder="Tên, Gmail, sảnh, tiệc"></label>
+      <label>Nhóm nhật ký<select id="auditScope"><option value="all">Tất cả nhật ký LIVE</option><option value="security">Bảo mật: đăng nhập và phân quyền</option><option value="operations">Vận hành: sảnh và tiệc</option></select></label>
       <label>Thao tác<select id="auditAction"><option value="">Tất cả</option><option value="login">Đăng nhập</option><option value="hall.create">Tạo sảnh</option><option value="hall.update">Sửa sảnh</option><option value="hall.delete">Xóa sảnh</option><option value="event.create">Tạo tiệc</option><option value="event.update">Cập nhật tiệc</option><option value="event.delete">Xóa tiệc</option><option value="user.create">Thêm tài khoản</option><option value="user.update">Phân quyền</option><option value="user.delete">Xóa tài khoản</option></select></label>
     </div>
     <p id="auditStatus" class="hint" role="status"></p><p id="auditCount" class="hint"></p>
@@ -224,18 +225,18 @@
   <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
-<script src="JS/phan-bo.js?v=22.3"></script>
-<script src="JS/dem-khach.js?v=22.3"></script>
-<script src="JS/cl-data.js?v=22.3"></script>
-<script src="JS/danh-sach-cl.js?v=22.3"></script>
-<script src="JS/checklist.js?v=22.3"></script>
-<script src="JS/after-work.js?v=22.3"></script>
-<script src="JS/beo.js?v=22.3"></script>
-<script src="JS/print-center.js?v=22.3"></script>
-<script src="JS/diagram-zoom.js?v=22.3"></script>
-<script src="JS/developer-console.js?v=22.3"></script>
-<script type="module" src="JS/app.js?v=22.3"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V22.3 · OWNER DEV";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script src="JS/phan-bo.js?v=22.4"></script>
+<script src="JS/dem-khach.js?v=22.4"></script>
+<script src="JS/cl-data.js?v=22.4"></script>
+<script src="JS/danh-sach-cl.js?v=22.4"></script>
+<script src="JS/checklist.js?v=22.4"></script>
+<script src="JS/after-work.js?v=22.4"></script>
+<script src="JS/beo.js?v=22.4"></script>
+<script src="JS/print-center.js?v=22.4"></script>
+<script src="JS/diagram-zoom.js?v=22.4"></script>
+<script src="JS/developer-console.js?v=22.4"></script>
+<script type="module" src="JS/app.js?v=22.4"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V22.4 · DEV ISOLATION";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 
