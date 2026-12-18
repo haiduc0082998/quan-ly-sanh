@@ -31,7 +31,7 @@ function tab(g) {
   $('tabStaff').setAttribute('aria-pressed', String(section === 'staff'));
   $('tabGuest').setAttribute('aria-pressed', String(section === 'guest'));
   $('tabChecklist')?.setAttribute('aria-pressed', String(section === 'checklist'));
-  if (section === 'guest' && !guest) guestInit();
+  if (section === 'guest' && !guest && !window.wpReadOnly?.()) guestInit();
   if (section === 'checklist' && typeof checkRender === 'function') checkRender();
 }
 
@@ -45,6 +45,7 @@ function guestSame(a, b) {
 }
 
 async function guestInit() {
+  if(window.wpReadOnly?.())return;
   if(guestInitializing)return;
   let old=guest,token=++guestInitToken;
   try {
