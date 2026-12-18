@@ -95,6 +95,12 @@ service cloud.firestore {
           && resource.data.role != 'developer-viewer'
           && request.resource.data.role in ['main','sub']
           && audited('users~' + userEmail, 'user.update'))
+        // Only an owner may switch the persisted Developer UI preference on
+        // their own profile, with an immutable user.update security audit.
+        || (isRoot() && userEmail == email()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['developerEnabled'])
+          && request.resource.data.developerEnabled is bool
+          && audited('users~' + userEmail, 'user.update'))
         || (signedIn() && !technicalAccount() && userEmail == email()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photo','lastLogin']));
       allow delete: if isMain() && !ownerEmail(userEmail)
