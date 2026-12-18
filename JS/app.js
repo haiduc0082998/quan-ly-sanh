@@ -28,6 +28,8 @@ const OWNER_EMAILS = new Set(['haiduct552@gmail.com', 'minhtam422@gmail.com']);
 const ownerEmail = email => OWNER_EMAILS.has(email);
 const isOwner = () => !!me && ownerEmail(me.email);
 const isMain = () => isOwner() || me?.role === 'main';
+const isDeveloperViewer = () => me?.role === 'developer-viewer';
+window.wpReadOnly = isDeveloperViewer;
 let auditEnabled = true;
 const auditActions = {
   'hall.create':'Tạo sảnh','hall.update':'Sửa sảnh','hall.delete':'Xóa sảnh',
@@ -67,10 +69,10 @@ async function detectAudit() {
   try {await getDocFromServer(doc(db,'system','audit-v215'));auditEnabled=true;}
   catch(e){auditEnabled=e.code!=='permission-denied';}
 }
-function auditLogin(user) {
+function auditLogin(user, technical = false) {
   if(!auditEnabled)return;
-  const entry=auditEntry(userRef(user.email.toLowerCase()),'login',[],user.email);
-  setDoc(doc(collection(db,'auditLogs')),entry).catch(e=>console.warn('audit login',e));
+  const entry=auditEntry(technical ? doc(db,'developerAccess',user.uid) : userRef(user.email.toLowerCase()),'login',[],technical ? 'Developer Viewer · '+user.email : user.email);
+  return setDoc(doc(collection(db,'auditLogs')),entry);
 }
 const eventLabel = () => [halls.get(openEvent.hid)?.name,$('event').value].filter(Boolean).join(' · ');
 
@@ -156,7 +158,7 @@ function go() {
   route = next;
   if (route.page === 'audit') {
     if (!isOwner()) return (location.hash = '#/');
-    show('vAudit'); return loadAudit();
+    show('vAudit'); loadDeveloperAccess(); return loadAudit();
   }
   if (route.page === 'users') {
     if (!isMain()) return (location.hash = '#/');
@@ -237,6 +239,29 @@ onAuthStateChanged(auth, async (user) => {
   const email = user.email.toLowerCase();
   await detectAudit();
   if(auth.currentUser?.uid!==user.uid)return;
+  const technicalRef = doc(db,'developerAccess',user.uid);
+  if (!ownerEmail(email)) {
+    try {
+      const access = await getDocFromServer(technicalRef);
+      if (auth.currentUser?.uid !== user.uid) return;
+      if (access.exists()) {
+        if (access.data().enabled !== true || access.data().email !== email) return problem('Tài khoản kỹ thuật chưa được cấp quyền hoặc đã bị khóa.');
+        if (!auditEnabled) return problem('Cần bật nhật ký bảo mật trước khi mở Developer Viewer.');
+        await auditLogin(user,true);
+        if (auth.currentUser?.uid !== user.uid) return;
+        applyMe(user,email,{role:'developer-viewer',halls:[]});
+        unsubs.push(onSnapshot(technicalRef,{includeMetadataChanges:true},s=>{
+          if (!s.metadata.fromCache && (!s.exists() || s.data().enabled !== true || s.data().email !== email)) {
+            stopAll();me=null;halls.clear();problem('Quyền Developer Viewer đã bị thu hồi.');signOut(auth).catch(console.warn);
+          }
+        },e=>{stopAll();me=null;problem(explain(e));}));
+        return;
+      }
+    } catch(e) {
+      // Older Rules or offline login: never grant technical access based on cached credentials.
+      if(e.code !== 'permission-denied') return problem(explain(e));
+    }
+  }
   const profile = { name: user.displayName || '', photo: user.photoURL || '', lastLogin: serverTimestamp() };
   try {
     const snap = await getDoc(userRef(email));
@@ -256,7 +281,7 @@ onAuthStateChanged(auth, async (user) => {
       );
   }
   if(auth.currentUser?.uid!==user.uid)return;
-  auditLogin(user);
+  auditLogin(user)?.catch(e=>console.warn('audit login',e));
   unsubs.push(onSnapshot(userRef(email), (s) => applyMe(user, email, s.data()), (e) => problem(explain(e))));
 });
 
@@ -265,7 +290,9 @@ function applyMe(user, email, d) {
   const before = me?.role;
   me = { email, name: user.displayName || email, role: d?.role || 'sub', halls: d?.halls || [] };
   $('meName').textContent = me.name;
-  $('meRole').textContent = isOwner() ? 'Chủ sở hữu' : isMain() ? 'Admin chính' : 'Admin phụ';
+  $('meRole').textContent = isOwner() ? 'Chủ sở hữu' : isMain() ? 'Admin chính' : isDeveloperViewer() ? 'Developer · chỉ xem' : 'Admin phụ';
+  $('btnAddEvent').hidden = isDeveloperViewer();
+  $('viewerNote').hidden = !isDeveloperViewer();
   $('navAudit').hidden = !isOwner();
   $('btnDelEvent').hidden = !isOwner();
   $('btnDelHall').hidden = !isOwner() || !editing;
@@ -285,13 +312,14 @@ function applyMe(user, email, d) {
 
 // Admin chính nghe toàn bộ sảnh. Admin phụ chỉ nghe từng sảnh được giao.
 function watchHalls() {
-  if (isMain()) {
+  if (isMain() || isDeveloperViewer()) {
     if (hallUnsubs.has('*')) return;
     hallUnsubs.set('*', onSnapshot(collection(db, 'halls'), (q) => {
       halls = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
       hallsReady = true;
       hallsChanged();
     }, fail));
+    if (isDeveloperViewer()) return;
     hallUnsubs.set('users', onSnapshot(collection(db, 'users'), (q) => {
       users = q.docs.map((d) => ({ email: d.id, name: '', halls: [], ...d.data() }));
       usersReady = true;
@@ -546,6 +574,7 @@ $('btnMore').onclick = () => {
   listenEvents();
 };
 $('btnAddEvent').onclick = () => {
+  if (isDeveloperViewer()) return;
   const h = halls.get(route.hid);
   const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', doorDrink: 'false', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
   for (const k in HALL_NUM) f[k] = String(h[k]);
@@ -559,7 +588,7 @@ $('btnAddEvent').onclick = () => {
 const openEvent = { hid: null, eid: null, stop: null, data: null, plan: undefined };
 // Google Sheets access uses the same signed-in Google account, never a public link.
 // The token is returned to CL module memory only, not stored in Firestore/localStorage.
-window.clAccessAllowed = () => !!(me && auth.currentUser && openEvent.eid && halls.has(openEvent.hid) && (isMain() || me.halls.includes(openEvent.hid)));
+window.clAccessAllowed = () => !!(me && auth.currentUser && openEvent.eid && halls.has(openEvent.hid) && (isMain() || isDeveloperViewer() || me.halls.includes(openEvent.hid)));
 window.clGetGoogleToken = async () => {
   const user = auth.currentUser, eid = openEvent.eid;
   if (!user || !window.clAccessAllowed()) throw Error('Bạn không còn quyền ở tiệc này.');
@@ -633,7 +662,8 @@ function applyEvent(s) {
   applyPlan();
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
   checkApply(d.checklist, (p) => dirty.has(p));
-  if (!$('guestTab').hidden && !d.guest && !first && !guestInitializing) guestInit();
+  if (!isDeveloperViewer() && !$('guestTab').hidden && !d.guest && !first && !guestInitializing) guestInit();
+  lockViewerControls();
   drawEventHead();
   showSync();
   if (first) {
@@ -668,7 +698,7 @@ function queue(path, value) {
   queueFields({ [path]: value });
 }
 function queueFields(patch) {
-  if (!openEvent.eid) return;
+  if (!openEvent.eid || isDeveloperViewer()) return;
   for (const [path, value] of Object.entries(patch)) dirty.set(path, value);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 500);
@@ -677,6 +707,7 @@ function queueFields(patch) {
 // Chỉ gửi đúng những ô vừa sửa, nên hai máy sửa hai ô khác nhau không mất dữ liệu của nhau.
 function flush() {
   clearTimeout(saveTimer);
+  if (isDeveloperViewer()) { dirty.clear(); return; }
   if (!dirty.size || !openEvent.eid) return;
   const patch = { ...Object.fromEntries(dirty), ...stamp() };
   dirty.clear();
@@ -695,6 +726,7 @@ for (const k of FIELDS)
     if (k === 'event') drawEventHead();
   });
 $('btnDemo').onclick = () => {
+  if (isDeveloperViewer()) return;
   const names = ['staff', 'femaleStaff', 'maleStaff', 'leaders'];
   if (names.some((k) => $(k).value.trim()) && !confirm('Danh sách nhân sự đang có sẽ bị thay bằng dữ liệu mẫu. Tiếp tục?')) return;
   demo();
@@ -724,6 +756,7 @@ window.onPlan = () => {
   flush();
 };
 window.onGuestInit = (g, replace) => {
+  if (isDeveloperViewer()) return Promise.reject(Error('Chế độ chỉ xem.'));
   if(!openEvent.eid)return Promise.reject(Error('Chưa mở tiệc.'));
   const ref = eventRef(openEvent.hid, openEvent.eid), label=eventLabel(), actor=actorNow();
   // Save previously edited cells first; the following transaction reads the latest data.
@@ -739,6 +772,7 @@ window.onGuestInit = (g, replace) => {
 };
 // Đổi chỗ chạy trên bản mới nhất của máy chủ để hai người đổi cùng lúc không làm mất hay trùng nhân sự.
 window.onSwap = (from, to, expect) => {
+  if (isDeveloperViewer()) return;
   const { hid, eid } = openEvent;
   const ref = eventRef(hid, eid), label=eventLabel(), actor=actorNow();
   swaps++;
@@ -886,3 +920,30 @@ $('auditSearch').oninput=drawAudit;
 $('auditAction').onchange=drawAudit;
 $('auditReload').onclick=()=>{auditLimit=100;loadAudit();};
 $('auditMore').onclick=()=>{auditLimit+=100;loadAudit();};
+
+/* Developer Viewer: read-only controls, while navigation and filters remain available. */
+function lockViewerControls() {
+  if(!isDeveloperViewer()) return;
+  for(const el of document.querySelectorAll('#staffTab input,#staffTab select,#staffTab textarea,#guestTab input,#guestTab select,#checkTasks input,#checkTasks select,#checkTasks button,#checkBulkOwner,#checkBulkBtn,#checkAddName,#checkAddRole,#checkAddBtn')) {
+    if(!el.disabled) el.disabled=true;
+  }
+  for(const el of document.querySelectorAll('#staffTab button,#guestTab button')) {
+    if(!el.hidden) el.hidden=true;
+  }
+  for(const el of document.querySelectorAll('#result [draggable="true"]')) el.draggable=false;
+}
+const viewerObserver = new MutationObserver(lockViewerControls);
+for(const id of ['result','guestGrid','guestKitchen','checkTasks','checkBulkOwner']) viewerObserver.observe($(id),{childList:true,subtree:true});
+for(const type of ['click','dragstart','drop','keydown']) document.addEventListener(type,e=>{
+  if(isDeveloperViewer() && e.target.closest?.('#result')) { e.preventDefault();e.stopImmediatePropagation(); }
+},true);
+// The existing owner-only security view lists technical grants separately from business users.
+async function loadDeveloperAccess() {
+  if(!isOwner()) return;
+  const el=$('developerAccessList');el.textContent='Đang tải…';
+  try {
+    const q=await getDocs(collection(db,'developerAccess'));
+    if(!isOwner())return;
+    el.innerHTML=q.docs.map(d=>'<div class="item"><b>'+esc(d.data().email||d.id)+'</b><small>'+ (d.data().enabled===true?'Đang cấp quyền chỉ xem':'Đã khóa')+'</small></div>').join('')||'<p class="hint">Chưa có tài khoản kỹ thuật.</p>';
+  } catch(e) {el.textContent=explain(e);}
+}
