@@ -1299,3 +1299,11 @@ dialog .fields {
 .check-new-actions{gap:8px;flex-wrap:wrap}
 .check-meta .check-custom-badge{background:#e3edf7;color:#1b5379;border:1px solid #bad2e5;font-weight:600}
 @media(max-width:700px){.check-heading{flex-wrap:wrap}.check-heading-actions{justify-content:flex-start;width:100%}.check-new-task{padding:11px}.check-new-grid{gap:8px}}
+
+/* V21.8 – After-party work allocation */
+#vEvent .event-tabs{grid-template-columns:repeat(5,max-content)}
+.after-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.after-heading h2{margin-bottom:4px}
+.after-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+.after-card{border:1px solid #d0dae2;border-radius:10px;padding:14px;background:#fff;min-width:0;display:flex;flex-direction:column;gap:8px}
+.after-card.assigned{border-left:4px solid #23815f}.after-card h3{font-size:16px;margin:0;color:#17334b}.after-timing{font-size:13px;font-weight:700;color:#77531b;background:#fff4d9;padding:7px 9px;border-radius:6px;margin:0}.after-detail{white-space:pre-line;line-height:1.5;font-size:14px;margin:0 0 5px;flex:1}.after-label{font-size:13px;font-weight:700;color:#17334b}.after-select{min-height:44px;width:100%;max-width:100%;font-size:16px}.after-chips{display:flex;flex-wrap:wrap;gap:5px}.after-chip{display:inline-flex;align-items:center;gap:6px;background:#e1f2e9;color:#155a42;padding:4px 8px;border-radius:6px;font-size:13px;font-weight:600;overflow-wrap:anywhere}.after-remove{background:transparent!important;color:#155a42!important;border:0!important;padding:0 6px!important;min-height:32px!important;font-size:19px!important;box-shadow:none!important}
+@media(max-width:850px){#vEvent .event-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#vEvent .event-tabs button{white-space:normal;min-width:0;padding:8px 4px;font-size:13px}.after-grid{grid-template-columns:1fr}.after-card{padding:12px}}

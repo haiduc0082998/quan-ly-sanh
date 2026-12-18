@@ -204,6 +204,9 @@ function checklistColor(row,i){
  const state=String(row[i]).split('\n')[0];
  return state==='Đã làm'?{fill:'#d0efdd',color:'#176441'}:state==='Không áp dụng'?{fill:'#e1e6ea',color:'#4e6474'}:{fill:'#fff0cc',color:'#865d05'};
 }
+function afterWorkPages(){
+ return tablePages('PHÂN BỔ CÔNG VIỆC SAU TIỆC',AFTER_TASKS.filter(t=>afterAssigned(afterRow(t.id))).length+'/'+AFTER_TASKS.length+' công việc đã phân công',['Công việc','Nội dung / thời điểm','Nhân sự phụ trách'],[310,800,490],AFTER_TASKS.map(t=>[t.title,t.description,afterLabel(afterRow(t.id))]),(row,i)=>i===2?{fill:row[2]==='Chưa phân công'?'#fff2ce':'#e0f3ec'}:null);
+}
 function checklistPages(){
  const stats=checkStats(),sub='Đã làm '+stats.done+' · Không áp dụng '+stats.na+' · Chưa làm '+stats.pending+' · Chưa giao '+stats.unassigned+' · Tổng '+stats.total;
  return CHECK_PHASES.flatMap(phase=>tablePages('CHECKLIST · '+phase.title,sub,['Khu vực','Công việc','Incharge','Trạng thái / ghi nhận'],[150,710,300,440],checkTasks().filter(t=>t.phase===phase.id).map(t=>{const r=checkRow(t.id);return [t.zone,t.label,r.owner||'Chưa giao',checkStateText(r.status)+(r.resolvedBy?'\n'+r.resolvedBy+' · '+checkTime(r.resolvedAt):'')];}),checklistColor));
@@ -214,7 +217,7 @@ function status(s){$('printStatus').textContent=s;}
 function open(kind){
  close();
  try{
-  const pages=kind==='staff'?planPages():kind==='guest'?guestPages():checklistPages();
+  const pages=kind==='staff'?planPages():kind==='guest'?guestPages():kind==='after'?afterWorkPages():checklistPages();
   pages.forEach((p,i)=>footer(p,i+1,pages.length));
   const sheets=$('printSheets'),images=[];
   for(const {canvas} of pages){

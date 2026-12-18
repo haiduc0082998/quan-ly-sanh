@@ -101,3 +101,6 @@ Sau khi publish Rules mới, đổi trường string `role` của tài liệu `u
 
 ### V21.7 – Hạng mục checklist phát sinh
 Trong từng tiệc, bấm **+ Thêm hạng mục**, chọn giai đoạn, FOYER/BALLROOM/BOH, nhập nội dung (tối đa 300 ký tự) và tùy chọn cho phép Không áp dụng. Hạng mục mới nằm riêng trong `checklist.custom.<id>` của tiệc; trạng thái và incharge vẫn lưu tại `checklist.tasks.<id>`. Các tiệc cũ không có custom vẫn có 32 mục chuẩn. Hạng mục phát sinh được tính vào tiến độ toàn tiệc/giai đoạn/khu vực, giao việc hàng loạt, lọc, CSV, bản in/PDF và lịch sử thao tác. Giới hạn 60 mục phát sinh mỗi tiệc để giữ bộ cập nhật nhật ký dưới giới hạn hiện hành. Người chỉ xem không được thêm. Không thay đổi Firestore Rules; không xóa/sửa 32 hạng mục chuẩn. Bản demo dùng dữ liệu mẫu độc lập.
+
+### V21.8 – Phân bổ công việc sau tiệc
+12 công việc theo mẫu Excel, lựa chọn nhiều nhân sự hoặc ALL (TRẢ HOA mặc định ALL), lưu riêng từng hạng mục tại `afterWork.<id>`, không sửa checklist cũ. In / PDF A4 ngang. Dữ liệu mẫu: `checklist-demo.html`.

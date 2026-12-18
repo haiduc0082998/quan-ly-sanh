@@ -588,7 +588,7 @@ $('btnAddEvent').onclick = () => {
   const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', doorDrink: 'false', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
   for (const k in HALL_NUM) f[k] = String(h[k]);
   const ref = doc(collection(db, 'halls', h.id, 'events'));
-  const batch=writeBatch(db);auditSet(batch,ref,{ f, plan: null, guest: null, checklist: { tasks: {}, people: {}, custom: {} }, createdAt: serverTimestamp(), ...stamp() },'event.create',h.name+' · Tiệc mới');batch.commit().catch(fail);
+  const batch=writeBatch(db);auditSet(batch,ref,{ f, plan: null, guest: null, checklist: { tasks: {}, people: {}, custom: {} }, afterWork: {}, createdAt: serverTimestamp(), ...stamp() },'event.create',h.name+' · Tiệc mới');batch.commit().catch(fail);
   location.hash = `#/sanh/${h.id}/tiec/${ref.id}`;
   focusName = true;
 };
@@ -622,6 +622,7 @@ function closeEvent() {
   guestCancelInit();
   window.clReset?.();
   checkReset();
+  afterReset();
   model = selected = guest = null;
   sync.pending = false;
   showSync();
@@ -656,6 +657,7 @@ function applyEvent(s) {
     selected = null;
     guestApply(null);
     checkReset();
+    afterReset();
     tab(route.checklist ? 'checklist' : false);
   }
   for (const k of FIELDS) {
@@ -671,6 +673,7 @@ function applyEvent(s) {
   applyPlan();
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
   checkApply(d.checklist, (p) => dirty.has(p));
+  afterApply(d.afterWork, (p) => dirty.has(p));
   if (!isDeveloperViewer() && !$('guestTab').hidden && !d.guest && !first && !guestInitializing) guestInit();
   lockViewerControls();
   drawEventHead();
@@ -746,6 +749,11 @@ window.onField = queue;
 window.onFields = queueFields;
 window.checklistCanEdit = () => !!(me && openEvent.eid && !isDeveloperViewer() && halls.has(openEvent.hid));
 window.checklistActor = () => ({ name: me?.name || me?.email || '', email: me?.email || '' });
+window.onAfterWorkChange = (id,row) => {
+  if (!window.checklistCanEdit() || !AFTER_TASKS.some(t=>t.id===id)) return;
+  queue('afterWork.'+id,{...row,updatedBy:me.name||me.email||'',updatedAt:serverTimestamp()});
+  flush();
+};
 window.onChecklistChange = (patch) => {
   if (!window.checklistCanEdit()) return;
   // A task is one atomic field; completion/creation timestamps come from Firestore.
@@ -903,6 +911,7 @@ const auditField = p => {
   if(p.startsWith('guest.t.')){const [i,j]=p.split('.')[2].split('_');return 'D'+(+i+1)+' B'+(+j+1)+' · '+({m:'Mặn',c:'Chay',dp:'Dự phòng',dpOrder:'Thứ tự tăng'}[p.split('.')[3]]||'Đếm khách');}
   if(p.startsWith('guest.k.'))return 'Bếp dãy '+(+p.split('.')[2]+1);
   if(p.startsWith('checklist.custom.'))return 'Thêm hạng mục checklist · '+p.split('.')[2];
+  if(p.startsWith('afterWork.'))return 'Sau tiệc · '+(AFTER_TASKS.find(t=>t.id===p.split('.')[1])?.title||p.split('.')[1]);
   if(p.startsWith('checklist.tasks.'))return 'Checklist · '+(typeof CHECK_TASKS!=='undefined' ? (CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.text||CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.label||p.split('.')[2]) : p.split('.')[2]);
   if(p.startsWith('checklist.people.'))return 'Nhân sự checklist';
   return ({'f.event':'Tên tiệc','f.date':'Ngày','f.time':'Giờ','f.layout':'Layout','f.femaleStaff':'Nhân sự nữ','f.maleStaff':'Nhân sự nam','f.leaders':'Trưởng nhóm','role':'Vai trò','halls':'Sảnh được giao'}[p]||p);
@@ -939,6 +948,7 @@ $('auditMore').onclick=()=>{auditLimit+=100;loadAudit();};
 
 /* Developer Viewer: read-only controls, while navigation and filters remain available. */
 function lockViewerControls() {
+  if(isDeveloperViewer()&&typeof afterRender==='function')afterRender();
   if(!isDeveloperViewer()) return;
   for(const el of document.querySelectorAll('#staffTab input,#staffTab select,#staffTab textarea,#guestTab input,#guestTab select,#checkTasks input,#checkTasks select,#checkTasks button,#checkBulkOwner,#checkBulkBtn,#checkAddName,#checkAddRole,#checkAddBtn,#checkNewTaskBtn,#checkNewTaskForm input,#checkNewTaskForm select,#checkNewTaskForm textarea,#checkNewTaskForm button')) {
     if(!el.disabled) el.disabled=true;
