@@ -14,12 +14,20 @@ service cloud.firestore {
     function developerPath() {
       return /databases/$(database)/documents/developerAccess/$(request.auth.uid);
     }
-    function technicalAccount() {
+    function legacyTechnicalAccount() {
       return signedIn() && !isRoot() && exists(developerPath());
     }
+    function profileTechnicalAccount() {
+      return signedIn() && !isRoot() && exists(myPath())
+        && get(myPath()).data.role == 'developer-viewer';
+    }
+    function technicalAccount() {
+      return legacyTechnicalAccount() || profileTechnicalAccount();
+    }
     function isDeveloperViewer() {
-      return technicalAccount() && get(developerPath()).data.enabled == true
-        && get(developerPath()).data.email == email();
+      return (legacyTechnicalAccount() && get(developerPath()).data.enabled == true
+        && get(developerPath()).data.email == email())
+        || (!legacyTechnicalAccount() && profileTechnicalAccount());
     }
     function isMain() {
       return isRoot() || (signedIn() && !technicalAccount() && exists(myPath()) && get(myPath()).data.role == 'main');
@@ -84,11 +92,13 @@ service cloud.firestore {
           && request.resource.data.role == 'sub' && request.resource.data.halls == []
           && request.resource.data.keys().hasOnly(['email','name','photo','role','halls','lastLogin']));
       allow update: if (isMain() && (!ownerEmail(userEmail) || isRoot())
+          && resource.data.role != 'developer-viewer'
           && request.resource.data.role in ['main','sub']
           && audited('users~' + userEmail, 'user.update'))
         || (signedIn() && !technicalAccount() && userEmail == email()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photo','lastLogin']));
-      allow delete: if isMain() && !ownerEmail(userEmail) && audited('users~' + userEmail, 'user.delete');
+      allow delete: if isMain() && !ownerEmail(userEmail)
+        && resource.data.role != 'developer-viewer' && audited('users~' + userEmail, 'user.delete');
     }
     match /halls/{hallId} {
       allow get: if canHall(hallId);
