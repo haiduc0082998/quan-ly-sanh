@@ -14,13 +14,19 @@ Trang: https://haiduc0082998.github.io/quan-ly-sanh/
 
 ## Vai trò
 
-| | Admin chính | Admin phụ |
-|---|---|---|
-| Thêm, sửa, xóa sảnh | Có | Không |
-| Phân quyền người dùng | Có | Không |
-| Tạo, sửa, xóa tiệc, xếp nhân sự, đếm khách | Mọi sảnh | Chỉ sảnh được giao |
+| | Chủ sở hữu | Admin chính | Admin phụ |
+|---|---|---|---|
+| Tạo, sửa sảnh | Có | Có | Không |
+| Xóa sảnh và tiệc | Có | Không | Không |
+| Phân quyền người dùng thông thường | Có | Có | Không |
+| Tạo, sửa tiệc, xếp nhân sự, đếm khách, checklist | Mọi sảnh | Mọi sảnh | Sảnh được giao |
+| Xem lịch sử thao tác | Có | Không | Không |
 
-Admin chính gốc là email trong hàm `isRoot()` của `firestore.rules`. Đổi email thì sửa ở đó rồi Publish lại.
+Hai chủ sở hữu cố định được định nghĩa trong `ownerEmail()` của `firestore.rules` và `OWNER_EMAILS` trong `JS/app.js`. Không thể cấp quyền chủ sở hữu qua giao diện.
+
+**V21.5 – Bắt buộc cập nhật Rules:** sau khi GitHub Pages triển khai, cho mọi người lưu công việc và tải lại trang V21.5. Mở Firebase Console → Firestore Database → Rules, dán toàn bộ nội dung `firestore.rules`, bấm Publish, rồi tải lại V21.5 một lần nữa. Trước khi Publish, luật cũ vẫn tồn tại; giao diện khóa xóa nhưng không thể bảo vệ truy cập trực tiếp vào cơ sở dữ liệu. Sau Publish, các bản web cũ không thể ghi dữ liệu và phải tải lại.
+
+Nhật ký `auditLogs` ghi tài khoản xác thực, thời gian máy chủ, loại thao tác, sảnh/tiệc, trường được sửa (không lưu lại danh sách nhân sự hoặc toàn bộ giá trị trước/sau). Hộp lịch sử có bộ lọc tìm kiếm/tác vụ và tải thêm. Thay đổi nghiệp vụ được ghi cùng lô với nhật ký; Rules kiểm tra bản ghi tương ứng. Nhật ký bất biến đối với client. Đăng nhập được ghi riêng sau khi hồ sơ đã tải; không thu thập thao tác đọc, zoom, in PDF hoặc gõ chưa lưu. Không thể khôi phục lịch sử cũ trước khi bật. Xóa sảnh vẫn xử lý từng nhóm tiệc, có thể cần thực hiện lại nếu mạng gián đoạn.
 
 ## Thêm nhiều sảnh
 
@@ -56,3 +62,4 @@ Trong từng tiệc, mở **Checklist tiệc** cạnh Đếm khách. Có 32 côn
 Dữ liệu checklist nằm trong `halls/{hallId}/events/{eventId}.checklist`, tách theo ID công việc; những tiệc cũ chưa có trường này tự hiện trạng thái chưa giao. Lưu người phụ trách, tài khoản ghi nhận và thời gian máy chủ; các tài khoản có quyền sảnh hiện tại được thao tác. Cùng một công việc sửa đồng thời áp dụng giá trị ghi cuối; các công việc khác nhau lưu độc lập. Không thay đổi luật Firestore hiện hành.
 
 Xuất CSV để kiểm tra toàn bộ công việc, trạng thái và incharge. Tiến độ đã xử lý = đã làm + không áp dụng; hai số luôn hiển thị riêng.
+

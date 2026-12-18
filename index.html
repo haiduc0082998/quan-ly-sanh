@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=zoom-v21-4">
+<link rel="stylesheet" href="CSS/style.css?v=access-v21-5">
 </head>
 <body>
 <header class="top">
@@ -20,6 +20,7 @@
   <nav id="topNav" hidden>
     <a href="#/" data-nav="home">Sảnh tiệc</a>
     <a href="#/phan-quyen" data-nav="users" id="navUsers" hidden>Phân quyền <span class="badge" id="pendingBadge" hidden></span></a>
+    <a href="#/lich-su" data-nav="audit" id="navAudit" hidden>Lịch sử</a>
   </nav>
   <div class="me" id="me" hidden>
     <span id="sync" class="sync" role="status"></span>
@@ -29,6 +30,7 @@
 </header>
 
 <main>
+  <p id="auditSetup" class="notice" hidden>Chưa bật Firestore Rules V21.5. Hãy Publish Rules mới để bảo vệ quyền xóa và kích hoạt nhật ký.</p>
   <section id="vLoading" class="center"><p>Đang mở…</p></section>
 
   <section id="vLogin" class="center" hidden>
@@ -55,13 +57,22 @@
   </section>
 
   <section id="vUsers" hidden>
-    <div class="head"><div><h1>Phân quyền</h1><p class="hint">Bật sảnh nào thì admin phụ chỉ xem và thao tác được trong sảnh đó. Thay đổi có hiệu lực ngay.</p></div></div>
+    <div class="head"><div><h1>Phân quyền</h1><p class="hint">Chủ sở hữu được xóa sảnh, tiệc và xem lịch sử. Admin chính tạo, sửa sảnh nhưng không được xóa sảnh hoặc tiệc. Admin phụ chỉ thao tác trong sảnh được giao.</p></div></div>
     <form id="formUser" class="panel inline"><label>Gmail cần thêm<input id="newEmail" type="email" required placeholder="ten@gmail.com" autocomplete="off"></label><button>Thêm người</button></form>
     <div id="userList" class="list"></div>
   </section>
 
+  <section id="vAudit" hidden>
+    <div class="head"><div><h1>Lịch sử hoạt động</h1><p class="hint">Chỉ chủ sở hữu xem được. Ghi theo tài khoản Google và thời gian máy chủ từ khi Rules V21.5 được bật.</p></div><button type="button" class="secondary" id="auditReload">Làm mới</button></div>
+    <div class="panel audit-filters">
+      <label>Tìm tài khoản, sảnh, tiệc<input id="auditSearch" type="search" placeholder="Tên, Gmail, sảnh, tiệc"></label>
+      <label>Thao tác<select id="auditAction"><option value="">Tất cả</option><option value="login">Đăng nhập</option><option value="hall.create">Tạo sảnh</option><option value="hall.update">Sửa sảnh</option><option value="hall.delete">Xóa sảnh</option><option value="event.create">Tạo tiệc</option><option value="event.update">Cập nhật tiệc</option><option value="event.delete">Xóa tiệc</option><option value="user.create">Thêm tài khoản</option><option value="user.update">Phân quyền</option><option value="user.delete">Xóa tài khoản</option></select></label>
+    </div>
+    <p id="auditStatus" class="hint" role="status"></p><p id="auditCount" class="hint"></p>
+    <div id="auditList" class="list"></div><button id="auditMore" class="secondary" hidden> Tải thêm 100 nhật ký </button>
+  </section>
   <section id="vEvent" hidden>
-    <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" id="btnDelEvent">Xóa tiệc</button></div>
+    <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" id="btnDelEvent" hidden>Xóa tiệc</button></div>
     <nav class="tabs event-tabs" aria-label="Chức năng tiệc"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button></nav>
 
     <div id="staffTab">
@@ -149,15 +160,16 @@
   <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
-<script src="JS/phan-bo.js?v=zoom-v21-4"></script>
-<script src="JS/dem-khach.js?v=zoom-v21-4"></script>
-<script src="JS/checklist.js?v=zoom-v21-4"></script>
-<script src="JS/print-center.js?v=zoom-v21-4"></script>
-<script src="JS/diagram-zoom.js?v=zoom-v21-4"></script>
-<script type="module" src="JS/app.js?v=zoom-v21-4"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.4 · ZOOM";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script src="JS/phan-bo.js?v=access-v21-5"></script>
+<script src="JS/dem-khach.js?v=access-v21-5"></script>
+<script src="JS/checklist.js?v=access-v21-5"></script>
+<script src="JS/print-center.js?v=access-v21-5"></script>
+<script src="JS/diagram-zoom.js?v=access-v21-5"></script>
+<script type="module" src="JS/app.js?v=access-v21-5"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V21.5 · ACCESS";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
+
 
 
 

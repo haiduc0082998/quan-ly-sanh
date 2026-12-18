@@ -1245,3 +1245,12 @@ dialog .fields {
   .diagram-zoom,.diagram-zoom-viewport,.diagram-zoom-size{width:auto!important;height:auto!important;overflow:visible!important;max-width:none!important;margin:0!important;}
   .diagram-zoom-board{position:static!important;transform:none!important;width:100%!important;max-width:none!important;overflow:visible!important;}
 }
+
+
+/* V21.5 owner audit */
+.audit-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.audit-item{background:#fff;border:1px solid #cbd5df;border-radius:10px;padding:14px;display:grid;gap:7px;overflow-wrap:anywhere}
+.audit-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.audit-top time,.audit-item small{font-size:12px;color:#536779}
+.audit-item p{margin:0}
+@media(max-width:600px){.audit-filters{grid-template-columns:1fr}.audit-item{padding:10px}}

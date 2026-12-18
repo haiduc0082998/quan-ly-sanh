@@ -4,7 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction,
+  collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
   onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -24,7 +24,56 @@ let users = [];
 let usersReady = false;
 let hallsReady = false;
 
-const isMain = () => me?.role === 'main';
+const OWNER_EMAILS = new Set(['haiduct552@gmail.com', 'minhtam422@gmail.com']);
+const ownerEmail = email => OWNER_EMAILS.has(email);
+const isOwner = () => !!me && ownerEmail(me.email);
+const isMain = () => isOwner() || me?.role === 'main';
+let auditEnabled = true;
+const auditActions = {
+  'hall.create':'Tạo sảnh','hall.update':'Sửa sảnh','hall.delete':'Xóa sảnh',
+  'event.create':'Tạo tiệc','event.update':'Cập nhật tiệc','event.delete':'Xóa tiệc',
+  'user.create':'Thêm tài khoản','user.update':'Phân quyền tài khoản','user.delete':'Xóa tài khoản','login':'Đăng nhập'
+};
+function actorNow() {
+  const u=auth.currentUser;
+  return {actorEmail:u?.email?.toLowerCase()||'',actorUid:u?.uid||'',actorName:(u?.displayName||u?.email||'').slice(0,200)};
+}
+function auditEntry(ref, action, fields=[], label='', actor=actorNow()) {
+  const parts=ref.path.split('/');
+  return {...actor,at:serverTimestamp(),action,target:parts.join('~'),
+    hallId:parts[0]==='halls'?parts[1]:'',eventId:parts[2]==='events'?parts[3]:'',
+    label:String(label||ref.id).slice(0,250),fields:fields.slice(0,100)};
+}
+function addAudit(writer, ref, action, fields=[], label='', actor=actorNow()) {
+  if(!auditEnabled)return;
+  const entry=auditEntry(ref,action,fields,label,actor);
+  const log=doc(collection(db,'auditLogs'));
+  writer.set(log,entry);
+  writer.set(doc(db,'auditHeads',entry.target),{logId:log.id,actorEmail:entry.actorEmail,actorUid:entry.actorUid,at:entry.at,action});
+}
+function auditSet(writer,ref,data,action,label,actor) {
+  writer.set(ref,data);addAudit(writer,ref,action,Object.keys(data),label,actor);
+}
+function auditUpdate(writer,ref,patch,action,label,actor) {
+  writer.update(ref,patch);addAudit(writer,ref,action,Object.keys(patch).filter(k=>k!=='updatedAt'&&k!=='updatedBy'),label,actor);
+}
+function auditDelete(writer,ref,action,label,actor) {
+  writer.delete(ref);addAudit(writer,ref,action,[],label,actor);
+}
+function commitUpdate(ref,patch,action,label) {
+  const batch=writeBatch(db);auditUpdate(batch,ref,patch,action,label);return batch.commit();
+}
+async function detectAudit() {
+  try {await getDocFromServer(doc(db,'system','audit-v215'));auditEnabled=true;}
+  catch(e){auditEnabled=e.code!=='permission-denied';}
+}
+function auditLogin(user) {
+  if(!auditEnabled)return;
+  const entry=auditEntry(userRef(user.email.toLowerCase()),'login',[],user.email);
+  setDoc(doc(collection(db,'auditLogs')),entry).catch(e=>console.warn('audit login',e));
+}
+const eventLabel = () => [halls.get(openEvent.hid)?.name,$('event').value].filter(Boolean).join(' · ');
+
 const byName = (a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true });
 const userRef = (email) => doc(db, 'users', email);
 const hallRef = (id) => doc(db, 'halls', id);
@@ -78,10 +127,10 @@ addEventListener('online', showSync);
 addEventListener('offline', showSync);
 
 /* ---------- Màn hình ---------- */
-const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent'];
+const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit'];
 function show(id) {
   VIEWS.forEach((v) => ($(v).hidden = v !== id));
-  const nav = id === 'vUsers' ? 'users' : 'home';
+  const nav = id === 'vUsers' ? 'users' : id === 'vAudit' ? 'audit' : 'home';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
 }
 function problem(text) {
@@ -92,6 +141,7 @@ function problem(text) {
 let route = { hid: null, eid: null, page: 'home' };
 function readRoute() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
+  if (p[0] === 'lich-su') return { page: 'audit', hid: null, eid: null };
   if (p[0] === 'phan-quyen') return { page: 'users', hid: null, eid: null };
   if (p[0] === 'sanh' && p[1]) return { page: p[2] === 'tiec' && p[3] ? 'event' : 'hall', hid: p[1], eid: p[3] || null, checklist: p[4] === 'checklist' };
   return { page: 'home', hid: null, eid: null };
@@ -104,6 +154,10 @@ function go() {
   if (next.eid !== openEvent.eid || next.hid !== openEvent.hid) closeEvent();
   if (next.page !== 'hall' || next.hid !== openHall.hid) closeHall();
   route = next;
+  if (route.page === 'audit') {
+    if (!isOwner()) return (location.hash = '#/');
+    show('vAudit'); return loadAudit();
+  }
   if (route.page === 'users') {
     if (!isMain()) return (location.hash = '#/');
     show('vUsers');
@@ -172,6 +226,7 @@ function stopAll() {
 
 onAuthStateChanged(auth, async (user) => {
   stopAll();
+  auditRequest++;auditRows=[];auditLimit=100;$('auditList').innerHTML='';$('auditStatus').textContent='';$('auditCount').textContent='';$('auditSetup').hidden=true;
   me = null;
   halls = new Map();
   hallsReady = false;
@@ -179,19 +234,16 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) return show('vLogin');
   show('vLoading');
   const email = user.email.toLowerCase();
+  await detectAudit();
+  if(auth.currentUser?.uid!==user.uid)return;
   const profile = { name: user.displayName || '', photo: user.photoURL || '', lastLogin: serverTimestamp() };
   try {
     const snap = await getDoc(userRef(email));
     if (snap.exists()) updateDoc(userRef(email), profile).catch(console.warn);
     else {
       const base = { email, halls: [], ...profile };
-      // Luật Firestore chỉ cho email admin chính tạo vai trò "main"; người khác rơi xuống "sub".
-      try {
-        await setDoc(userRef(email), { ...base, role: 'main' });
-      } catch (e) {
-        if (e.code !== 'permission-denied') throw e;
-        await setDoc(userRef(email), { ...base, role: 'sub' });
-      }
+      // Quyền chủ sở hữu do Rules quyết định, không dựa vào tài liệu hồ sơ.
+      await setDoc(userRef(email), { ...base, role: 'sub' });
     }
   } catch (e) {
     console.error(e);
@@ -202,6 +254,8 @@ onAuthStateChanged(auth, async (user) => {
           : 'Không kết nối được Firestore. Kiểm tra dự án đã tạo Firestore Database chưa. ' + (e.message || '')
       );
   }
+  if(auth.currentUser?.uid!==user.uid)return;
+  auditLogin(user);
   unsubs.push(onSnapshot(userRef(email), (s) => applyMe(user, email, s.data()), (e) => problem(explain(e))));
 });
 
@@ -210,7 +264,11 @@ function applyMe(user, email, d) {
   const before = me?.role;
   me = { email, name: user.displayName || email, role: d?.role || 'sub', halls: d?.halls || [] };
   $('meName').textContent = me.name;
-  $('meRole').textContent = isMain() ? 'Admin chính' : 'Admin phụ';
+  $('meRole').textContent = isOwner() ? 'Chủ sở hữu' : isMain() ? 'Admin chính' : 'Admin phụ';
+  $('navAudit').hidden = !isOwner();
+  $('btnDelEvent').hidden = !isOwner();
+  $('btnDelHall').hidden = !isOwner() || !editing;
+  $('auditSetup').hidden = !isOwner() || auditEnabled;
   $('navUsers').hidden = $('btnAddHall').hidden = $('btnEditHall').hidden = !isMain();
   if (before !== me.role || watching !== email) {
     watching = email;
@@ -273,6 +331,7 @@ function watchHalls() {
 }
 function hallsChanged() {
   if (route.page === 'users') return drawUsers();
+  if (route.page === 'audit') return;
   if (openEvent.eid && halls.has(openEvent.hid)) {
     $('venue').value = halls.get(openEvent.hid).name;
     return drawEventHead();
@@ -295,7 +354,7 @@ function drawHome() {
       try {
         tables = sumTables(h.layout);
       } catch {}
-      const who = users.filter((u) => u.role !== 'main' && u.halls.includes(h.id)).map((u) => u.name || u.email);
+      const who = users.filter((u) => !ownerEmail(u.email) && u.role !== 'main' && u.halls.includes(h.id)).map((u) => u.name || u.email);
       return `<a class="card" href="#/sanh/${h.id}"><h2>${esc(h.name)}</h2>${miniPlan(h.layout)}<p class="hint">${tables} bàn · ${esc(h.pax)} khách/bàn${isMain() ? '<br>Phụ trách: ' + (esc(who.join(', ')) || 'chưa giao') : ''}</p></a>`;
     })
     .join('');
@@ -313,10 +372,11 @@ function setHallMode(mode) {
 }
 document.querySelectorAll('#hallTabs button').forEach((b) => (b.onclick = () => setHallMode(b.dataset.mode)));
 function openHallForm(h) {
+  if(!isMain())return toast('Bạn không có quyền tạo hoặc sửa sảnh.');
   editing = h;
   setHallMode('one');
   $('hallTabs').hidden = !!h;
-  $('btnDelHall').hidden = !h;
+  $('btnDelHall').hidden = !h || !isOwner();
   $('dlgHallTitle').textContent = h ? 'Sửa sảnh' : 'Thêm sảnh';
   $('h_name').value = h?.name || '';
   $('h_layout').value = h?.layout || '5-6-6-5 | 5-6-6-5';
@@ -378,6 +438,7 @@ $('h_bulk').oninput = () => {
 $('formHall').oninput = () => ($('hallError').textContent = '');
 $('formHall').onsubmit = async (ev) => {
   ev.preventDefault();
+  if(!isMain())return toast('Bạn không có quyền tạo hoặc sửa sảnh.');
   $('hallError').textContent = '';
   let list;
   try {
@@ -398,10 +459,15 @@ $('formHall').onsubmit = async (ev) => {
   }
   $('btnSaveHall').disabled = true;
   try {
-    const batch = writeBatch(db);
-    if (editing) batch.update(hallRef(editing.id), { ...list[0], ...stamp() });
-    else list.forEach((h) => batch.set(doc(collection(db, 'halls')), { ...h, createdAt: serverTimestamp(), ...stamp() }));
-    await batch.commit();
+    if (editing) await commitUpdate(hallRef(editing.id), {...list[0],...stamp()},'hall.update',list[0].name);
+    else {
+      // Keep each batch below Firestore Rules' document-access limit.
+      for(let i=0;i<list.length;i+=4) {
+        const batch=writeBatch(db);
+        list.slice(i,i+4).forEach(h=>auditSet(batch,doc(collection(db,'halls')),{...h,createdAt:serverTimestamp(),...stamp()},'hall.create',h.name));
+        await batch.commit();
+      }
+    }
     $('dlgHall').close();
     toast(editing ? 'Đã lưu sảnh.' : `Đã thêm ${list.length} sảnh.`);
   } catch (e) {
@@ -411,21 +477,25 @@ $('formHall').onsubmit = async (ev) => {
 };
 $('btnDelHall').onclick = async () => {
   const h = editing;
+  if(!isOwner() || !h)return toast('Chỉ chủ sở hữu được xóa sảnh.');
+  if(!auditEnabled)return toast('Cần cập nhật Firestore Rules V21.5 trước khi xóa.');
   if (prompt(`Xóa sảnh sẽ xóa luôn mọi tiệc trong sảnh, không khôi phục được.\nGõ tên sảnh “${h.name}” để xác nhận:`)?.trim() !== h.name) return;
   $('btnDelHall').disabled = true;
   try {
     for (;;) {
-      const q = await getDocs(query(collection(db, 'halls', h.id, 'events'), limit(200)));
+      const q = await getDocs(query(collection(db, 'halls', h.id, 'events'), limit(4)));
       if (q.empty) break;
       const batch = writeBatch(db);
-      q.docs.forEach((d) => batch.delete(d.ref));
+      q.docs.forEach(d=>auditDelete(batch,d.ref,'event.delete',h.name+' · '+(d.data().f?.event||d.id)));
       await batch.commit();
     }
-    const batch = writeBatch(db);
     const holders = await getDocs(query(collection(db, 'users'), where('halls', 'array-contains', h.id)));
-    holders.docs.forEach((d) => batch.update(d.ref, { halls: arrayRemove(h.id) }));
-    batch.delete(hallRef(h.id));
-    await batch.commit();
+    for(let i=0;i<holders.docs.length;i+=4){
+      const batch=writeBatch(db);
+      holders.docs.slice(i,i+4).forEach(d=>auditUpdate(batch,d.ref,{halls:arrayRemove(h.id)},'user.update',d.id));
+      await batch.commit();
+    }
+    const batch=writeBatch(db);auditDelete(batch,hallRef(h.id),'hall.delete',h.name);await batch.commit();
     $('dlgHall').close();
     toast('Đã xóa sảnh ' + h.name + '.');
   } catch (e) {
@@ -479,7 +549,7 @@ $('btnAddEvent').onclick = () => {
   const f = { event: '', date: today(), time: '18:00', menu: 'portion', drink: 'Tiger, Pepsi, nước tinh khiết', duration: '2.5 giờ', doorDrink: 'false', layout: h.layout, reserve: '0', allow: 'no', staff: '', femaleStaff: '', maleStaff: '', leaders: '' };
   for (const k in HALL_NUM) f[k] = String(h[k]);
   const ref = doc(collection(db, 'halls', h.id, 'events'));
-  setDoc(ref, { f, plan: null, guest: null, checklist: { tasks: {}, people: {} }, createdAt: serverTimestamp(), ...stamp() }).catch(fail);
+  const batch=writeBatch(db);auditSet(batch,ref,{ f, plan: null, guest: null, checklist: { tasks: {}, people: {} }, createdAt: serverTimestamp(), ...stamp() },'event.create',h.name+' · Tiệc mới');batch.commit().catch(fail);
   location.hash = `#/sanh/${h.id}/tiec/${ref.id}`;
   focusName = true;
 };
@@ -596,7 +666,7 @@ function flush() {
   const patch = { ...Object.fromEntries(dirty), ...stamp() };
   dirty.clear();
   sync.pending = true;
-  updateDoc(eventRef(openEvent.hid, openEvent.eid), patch).catch(fail);
+  commitUpdate(eventRef(openEvent.hid, openEvent.eid),patch,'event.update',eventLabel()).catch(fail);
   showSync();
 }
 addEventListener('pagehide', flush);
@@ -640,7 +710,7 @@ window.onPlan = () => {
 };
 window.onGuestInit = (g, replace) => {
   if(!openEvent.eid)return Promise.reject(Error('Chưa mở tiệc.'));
-  const ref = eventRef(openEvent.hid, openEvent.eid);
+  const ref = eventRef(openEvent.hid, openEvent.eid), label=eventLabel(), actor=actorNow();
   // Save previously edited cells first; the following transaction reads the latest data.
   flush();
   return runTransaction(db, async (tx) => {
@@ -648,14 +718,14 @@ window.onGuestInit = (g, replace) => {
     if(!s.exists())throw Error('Tiệc không còn tồn tại.');
     const existing=s.data().guest;
     if(existing&&!replace)return existing;
-    tx.update(ref,{guest:g,...stamp()});
+    auditUpdate(tx,ref,{guest:g,...stamp()},'event.update',label,actor);
     return g;
   });
 };
 // Đổi chỗ chạy trên bản mới nhất của máy chủ để hai người đổi cùng lúc không làm mất hay trùng nhân sự.
 window.onSwap = (from, to, expect) => {
   const { hid, eid } = openEvent;
-  const ref = eventRef(hid, eid);
+  const ref = eventRef(hid, eid), label=eventLabel(), actor=actorNow();
   swaps++;
   showSync();
   swapQueue = swapQueue
@@ -666,7 +736,7 @@ window.onSwap = (from, to, expect) => {
         const name = (id) => (id < 0 ? m?.unused[-id - 1] : m?.slots[id]?.p)?.name ?? null;
         if (!m || name(from) !== expect[0] || name(to) !== expect[1]) throw Error('moved');
         swapIn(m, from, to);
-        tx.update(ref, { plan: JSON.stringify(m), ...stamp() });
+        auditUpdate(tx,ref,{plan:JSON.stringify(m),...stamp()},'event.update',label,actor);
       })
     )
     .catch((e) => toast(e.message === 'moved' ? 'Vị trí này vừa được người khác đổi. Sơ đồ đã cập nhật, hãy chọn lại.' : navigator.onLine ? explain(e) : 'Đang mất mạng nên chưa đổi được vị trí.'))
@@ -681,30 +751,36 @@ window.onSwap = (from, to, expect) => {
 };
 $('btnDelEvent').onclick = () => {
   const { hid, eid } = openEvent;
+  if(!isOwner() || !eid)return toast('Chỉ chủ sở hữu được xóa tiệc.');
+  if(!auditEnabled)return toast('Cần cập nhật Firestore Rules V21.5 trước khi xóa.');
   if (!confirm(`Xóa tiệc “${$('event').value || 'chưa đặt tên'}” trên mọi thiết bị? Không khôi phục được.`)) return;
-  dirty.clear();
-  closeEvent();
-  deleteDoc(eventRef(hid, eid)).then(() => toast('Đã xóa tiệc.'), fail);
-  location.hash = '#/sanh/' + hid;
+  const label=eventLabel(), batch=writeBatch(db);
+  auditDelete(batch,eventRef(hid,eid),'event.delete',label);
+  $('btnDelEvent').disabled=true;
+  batch.commit().then(()=>{
+    dirty.clear();closeEvent();toast('Đã xóa tiệc.');location.hash='#/sanh/'+hid;
+  },fail).finally(()=>$('btnDelEvent').disabled=false);
 };
 
 /* ---------- Phân quyền ---------- */
-const isPending = (u) => u.role !== 'main' && !u.halls.length;
+const isPending = (u) => !ownerEmail(u.email) && u.role !== 'main' && !u.halls.length;
 function drawUsers() {
   if (!usersReady) return ($('userList').innerHTML = '<div class="empty">Đang tải…</div>');
   const list = [...users].sort((a, b) => isPending(b) - isPending(a) || (b.role === 'main') - (a.role === 'main') || a.email.localeCompare(b.email));
   const hallList = [...halls.values()].sort(byName);
   $('userList').innerHTML = list
     .map((u) => {
-      const self = u.email === me.email;
+      const self = u.email === me.email, owner=ownerEmail(u.email);
       const chips =
-        u.role === 'main'
-          ? '<p class="hint">Vào được tất cả sảnh.</p>'
+        owner || u.role === 'main'
+          ? '<p class="hint">Vào được tất cả sảnh. '+(owner?'Được xóa sảnh, tiệc và xem lịch sử.':'Không được xóa sảnh hoặc tiệc.')+'</p>'
           : hallList.length
             ? `<div class="chips">${hallList.map((h) => `<label class="chip"><input type="checkbox" data-hall="${h.id}" ${u.halls.includes(h.id) ? 'checked' : ''}>${esc(h.name)}</label>`).join('')}</div>`
             : '<p class="hint">Chưa có sảnh để giao. Hãy thêm sảnh trước.</p>';
       return `<div class="item user ${isPending(u) ? 'pending' : ''}" data-email="${esc(u.email)}"><div class="row"><div class="id"><b>${esc(u.name || u.email)}</b><small>${esc(u.email)}${u.lastLogin ? '' : ' · chưa đăng nhập'}${isPending(u) ? ' · chưa giao sảnh' : ''}</small></div>${
-        self
+        owner
+          ? '<small>'+ (self?'Bạn · ':'')+'Chủ sở hữu</small>'
+          : self
           ? '<small>Bạn · Admin chính</small>'
           : `<div class="row"><select data-role aria-label="Vai trò"><option value="sub">Admin phụ</option><option value="main" ${u.role === 'main' ? 'selected' : ''}>Admin chính</option></select><button class="secondary danger" data-del>Xóa</button></div>`
       }</div>${chips}</div>`;
@@ -713,6 +789,7 @@ function drawUsers() {
 }
 $('userList').addEventListener('change', (ev) => {
   const email = ev.target.closest('[data-email]').dataset.email;
+  if(!isMain() || ownerEmail(email))return drawUsers();
   const t = ev.target;
   let patch;
   if (t.dataset.hall) patch = { halls: t.checked ? arrayUnion(t.dataset.hall) : arrayRemove(t.dataset.hall) };
@@ -720,7 +797,7 @@ $('userList').addEventListener('change', (ev) => {
     if (t.value === 'main' && !confirm(`${email} sẽ xem được mọi sảnh và phân quyền được cho người khác. Tiếp tục?`)) return drawUsers();
     patch = { role: t.value };
   }
-  updateDoc(userRef(email), patch).catch((e) => {
+  commitUpdate(userRef(email),patch,'user.update',email).catch((e) => {
     fail(e);
     drawUsers();
   });
@@ -728,15 +805,18 @@ $('userList').addEventListener('change', (ev) => {
 $('userList').addEventListener('click', (ev) => {
   if (!('del' in ev.target.dataset)) return;
   const email = ev.target.closest('[data-email]').dataset.email;
-  if (confirm(`Xóa ${email} khỏi danh sách? Người này mất quyền ở mọi sảnh ngay.`)) deleteDoc(userRef(email)).catch(fail);
+  if(!isMain() || ownerEmail(email))return;
+  if(confirm(`Xóa ${email} khỏi danh sách? Người này mất quyền ở mọi sảnh ngay.`)){const batch=writeBatch(db);auditDelete(batch,userRef(email),'user.delete',email);batch.commit().catch(fail);}
 });
 $('formUser').onsubmit = async (ev) => {
   ev.preventDefault();
+  if(!isMain())return;
   const email = $('newEmail').value.trim().toLowerCase();
+  if(ownerEmail(email)&&!isOwner())return toast('Tài khoản chủ sở hữu được bảo vệ.');
   if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)) return toast('Email không hợp lệ.');
   if (users.some((u) => u.email === email)) return toast('Người này đã có trong danh sách.');
   try {
-    await setDoc(userRef(email), { email, name: '', photo: '', role: 'sub', halls: [] });
+    const batch=writeBatch(db);auditSet(batch,userRef(email),{email,name:'',photo:'',role:'sub',halls:[]},'user.create',email);await batch.commit();
     $('newEmail').value = '';
     toast('Đã thêm. Hãy bật sảnh cho người này.');
   } catch (e) {
@@ -746,3 +826,48 @@ $('formUser').onsubmit = async (ev) => {
 
 
 
+
+
+
+/* ---------- Nhật ký hoạt động — chỉ chủ sở hữu ---------- */
+let auditRows=[],auditLimit=100,auditRequest=0;
+const auditField = p => {
+  if(typeof p!=='string')return '';
+  p=p.slice(0,300);
+  if(p==='plan')return 'Sơ đồ nhân sự';
+  if(p==='guest')return 'Khởi tạo sơ đồ đếm khách';
+  if(p.startsWith('guest.t.')){const [i,j]=p.split('.')[2].split('_');return 'D'+(+i+1)+' B'+(+j+1)+' · '+({m:'Mặn',c:'Chay',dp:'Dự phòng',dpOrder:'Thứ tự tăng'}[p.split('.')[3]]||'Đếm khách');}
+  if(p.startsWith('guest.k.'))return 'Bếp dãy '+(+p.split('.')[2]+1);
+  if(p.startsWith('checklist.tasks.'))return 'Checklist · '+(typeof CHECK_TASKS!=='undefined' ? (CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.text||CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.label||p.split('.')[2]) : p.split('.')[2]);
+  if(p.startsWith('checklist.people.'))return 'Nhân sự checklist';
+  return ({'f.event':'Tên tiệc','f.date':'Ngày','f.time':'Giờ','f.layout':'Layout','f.femaleStaff':'Nhân sự nữ','f.maleStaff':'Nhân sự nam','f.leaders':'Trưởng nhóm','role':'Vai trò','halls':'Sảnh được giao'}[p]||p);
+};
+function drawAudit() {
+  if(!isOwner()||route.page!=='audit')return;
+  const term=$('auditSearch').value.trim().toLocaleLowerCase('vi'),action=$('auditAction').value;
+  const rows=auditRows.filter(x=>(!action||x.action===action)&&(!term||[x.actorName,x.actorEmail,x.label,x.hallId,x.eventId,auditActions[x.action]].join(' ').toLocaleLowerCase('vi').includes(term)));
+  $('auditCount').textContent=rows.length+' / '+auditRows.length+' nhật ký đã tải';
+  $('auditList').innerHTML=rows.map(x=>{
+    const time=x.at?.toDate?.();
+    const date=time?time.toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour12:false}):'Đang đồng bộ';
+    const fields=(Array.isArray(x.fields)?x.fields:[]).map(auditField).filter(Boolean).join(' · ');
+    return '<article class="audit-item"><div class="audit-top"><b>'+esc(auditActions[x.action]||x.action)+'</b><time>'+esc(date)+'</time></div><div>'+esc(x.label||x.target)+'</div><small>'+esc(x.actorName||x.actorEmail)+' · '+esc(x.actorEmail)+'</small>'+(fields?'<p class="hint">'+esc(fields)+'</p>':'')+'</article>';
+  }).join('')||'<div class="empty">Chưa có nhật ký phù hợp.</div>';
+}
+async function loadAudit(){
+  if(!isOwner())return;
+  const token=++auditRequest;
+  $('auditStatus').textContent='Đang tải…';
+  if(!auditEnabled){$('auditMore').hidden=true;$('auditCount').textContent='';$('auditStatus').textContent='Chưa bật Firestore Rules V21.5. Nhật ký chỉ bắt đầu sau khi bật Rules.';$('auditList').innerHTML='';return;}
+  try{
+    const q=await getDocs(query(collection(db,'auditLogs'),orderBy('at','desc'),limit(auditLimit)));
+    if(token!==auditRequest||!isOwner()||route.page!=='audit')return;
+    auditRows=q.docs.map(d=>d.data());$('auditMore').hidden=q.size<auditLimit;
+    $('auditStatus').textContent=q.metadata.fromCache?'Đang hiển thị dữ liệu đệm.':'Mới nhất trước · giờ Việt Nam';
+    drawAudit();
+  }catch(e){if(token===auditRequest)$('auditStatus').textContent=explain(e);}
+}
+$('auditSearch').oninput=drawAudit;
+$('auditAction').onchange=drawAudit;
+$('auditReload').onclick=()=>{auditLimit=100;loadAudit();};
+$('auditMore').onclick=()=>{auditLimit+=100;loadAudit();};

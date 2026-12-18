@@ -1,50 +1,89 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Admin chính gốc. Đổi email ở đây nếu cần, rồi Publish lại.
-    function isRoot() {
-      return signedIn() && email() == 'haiduct552@gmail.com';
-    }
     function signedIn() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
-    function email() {
-      return request.auth.token.email.lower();
+    function email() { return request.auth.token.email.lower(); }
+    function ownerEmail(value) {
+      return value in ['haiduct552@gmail.com', 'minhtam422@gmail.com'];
     }
-    function myPath() {
-      return /databases/$(database)/documents/users/$(email());
-    }
+    function isRoot() { return signedIn() && ownerEmail(email()); }
+    function myPath() { return /databases/$(database)/documents/users/$(email()); }
     function isMain() {
       return isRoot() || (signedIn() && exists(myPath()) && get(myPath()).data.role == 'main');
     }
-    // Admin phụ chỉ vào được sảnh có trong danh sách halls của mình.
     function canHall(hallId) {
       return isMain() || (signedIn() && exists(myPath()) && hallId in get(myPath()).data.halls);
     }
-
-    // Mã tài liệu users là email viết thường, nên admin chính thêm được Gmail trước khi người đó đăng nhập.
+    // A write must have a matching audit head in the same atomic commit.
+    // The head must reference an immutable, newly written log, validated below.
+    function audited(key, action) {
+      let head = getAfter(/databases/$(database)/documents/auditHeads/$(key)).data;
+      return signedIn() && head.actorEmail == email() && head.actorUid == request.auth.uid
+        && head.at == request.time && head.action == action;
+    }
+    function validLog(d) {
+      return signedIn() && d.keys().hasOnly(['actorEmail','actorUid','actorName','at','action','target','hallId','eventId','label','fields'])
+        && d.actorEmail == email() && d.actorUid == request.auth.uid && d.at == request.time
+        && d.actorName is string && d.actorName.size() <= 200
+        && d.action in ['hall.create','hall.update','hall.delete','event.create','event.update','event.delete','user.create','user.update','user.delete','login']
+        && d.target is string && d.target.size() <= 1000
+        && d.hallId is string && d.eventId is string
+        && d.label is string && d.label.size() <= 250
+        && d.fields is list && d.fields.size() <= 100;
+    }
+    match /system/audit-v215 {
+      allow get: if signedIn();
+    }
+    match /auditLogs/{logId} {
+      allow read: if isRoot();
+      allow create: if validLog(request.resource.data);
+      allow update, delete: if false;
+    }
+    match /auditHeads/{key} {
+      allow read: if isRoot();
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['logId','actorEmail','actorUid','at','action'])
+        && request.resource.data.actorEmail == email()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.logId is string
+        && !exists(/databases/$(database)/documents/auditLogs/$(request.resource.data.logId))
+        && getAfter(/databases/$(database)/documents/auditLogs/$(request.resource.data.logId)).data.target == key
+        && getAfter(/databases/$(database)/documents/auditLogs/$(request.resource.data.logId)).data.at == request.time
+        && getAfter(/databases/$(database)/documents/auditLogs/$(request.resource.data.logId)).data.action == request.resource.data.action
+        && getAfter(/databases/$(database)/documents/auditLogs/$(request.resource.data.logId)).data.actorUid == request.auth.uid;
+      allow delete: if false;
+    }
     match /users/{userEmail} {
       allow get: if isMain() || (signedIn() && userEmail == email());
       allow list: if isMain();
-      // Đăng nhập lần đầu: tự tạo hồ sơ, chưa có quyền gì.
-      allow create: if isMain() || (signedIn() && userEmail == email()
-        && request.resource.data.role == 'sub'
-        && request.resource.data.halls == []
-        && request.resource.data.keys().hasOnly(['email', 'name', 'photo', 'role', 'halls', 'lastLogin']));
-      // Tự cập nhật tên, ảnh; không tự đổi được vai trò và sảnh.
-      allow update: if isMain() || (signedIn() && userEmail == email()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'lastLogin']));
-      allow delete: if isMain();
+      // Unprivileged first login may create its own profile only, without rights.
+      allow create: if (isMain() && (!ownerEmail(userEmail) || isRoot())
+          && request.resource.data.role in ['main','sub']
+          && audited('users~' + userEmail, 'user.create'))
+        || (signedIn() && userEmail == email()
+          && request.resource.data.role == 'sub' && request.resource.data.halls == []
+          && request.resource.data.keys().hasOnly(['email','name','photo','role','halls','lastLogin']));
+      allow update: if (isMain() && (!ownerEmail(userEmail) || isRoot())
+          && request.resource.data.role in ['main','sub']
+          && audited('users~' + userEmail, 'user.update'))
+        || (signedIn() && userEmail == email()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','photo','lastLogin']));
+      allow delete: if isMain() && !ownerEmail(userEmail) && audited('users~' + userEmail, 'user.delete');
     }
-
     match /halls/{hallId} {
       allow get: if canHall(hallId);
       allow list: if isMain();
-      allow create, update, delete: if isMain();
-
+      allow create: if isMain() && audited('halls~' + hallId, 'hall.create');
+      allow update: if isMain() && audited('halls~' + hallId, 'hall.update');
+      allow delete: if isRoot() && audited('halls~' + hallId, 'hall.delete');
       match /events/{eventId} {
-        allow read, write: if canHall(hallId);
+        allow read: if canHall(hallId);
+        allow create: if canHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create');
+        allow update: if canHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update');
+        allow delete: if isRoot() && audited('halls~' + hallId + '~events~' + eventId, 'event.delete');
       }
     }
   }
