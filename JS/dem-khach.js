@@ -19,11 +19,15 @@ function guestNextOrder() {
 const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
 
 function tab(g) {
-  const section = g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
+  const section = g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
   $('staffTab').hidden = section !== 'staff';
   $('guestTab').hidden = section !== 'guest';
   const checklist = $('checklistTab');
   if (checklist) checklist.hidden = section !== 'checklist';
+  const cl = $('clTab');
+  if (cl) cl.hidden = section !== 'cl';
+  $('tabCL')?.setAttribute('aria-pressed', String(section === 'cl'));
+  if (section === 'cl' && typeof window.clOpen === 'function') window.clOpen();
   $('tabStaff').setAttribute('aria-pressed', String(section === 'staff'));
   $('tabGuest').setAttribute('aria-pressed', String(section === 'guest'));
   $('tabChecklist')?.setAttribute('aria-pressed', String(section === 'checklist'));

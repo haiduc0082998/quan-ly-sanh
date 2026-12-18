@@ -63,3 +63,11 @@ Dữ liệu checklist nằm trong `halls/{hallId}/events/{eventId}.checklist`, t
 
 Xuất CSV để kiểm tra toàn bộ công việc, trạng thái và incharge. Tiến độ đã xử lý = đã làm + không áp dụng; hai số luôn hiển thị riêng.
 
+
+## V21.6 — Danh sách CL
+Tab Danh sách CL cạnh Checklist: chọn ngày, sảnh, ca, lấy họ tên, số điện thoại, giới tính, tên 2 từ cuối - hạng, sắp Nữ A/B/C rồi Nam A/B/C. Sao chép nữ/nam riêng để dán vào Phân bổ nhân sự; không tự ghi vào tiệc. Bỏ các bản ghi trùng chính xác tên/giới tính/số/hạng. Các hạng khác đứng sau C.
+- Nguồn: Google Sheet đã chia sẻ cho quản lý, tab gid 997637143. Cột B ngày, C họ tên, E giới tính, J điện thoại, K hạng, L sảnh, O ca (đối chiếu ảnh nguồn; kiểm tra lại khi bố cục Sheet thay đổi).
+- Bật [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com?project=vanhanhtiec) cho dự án Firebase vanhanhtiec. Nếu màn hình Google OAuth ở Testing thì thêm người quản lý vào danh sách test users theo cấu hình Google Auth Platform, hoặc hoàn tất yêu cầu xác minh phù hợp trước khi dùng rộng rãi.
+- Mỗi quản lý cấp quyền Google Sheets chỉ đọc khi bấm Kết nối hoặc Lấy danh sách lần đầu; Firebase xác thực lại cùng một tài khoản đang đăng nhập. Không mở quyền chia sẻ công khai Sheet. OAuth scope chỉ đọc áp dụng cho các Sheets mà chính tài khoản đã có quyền truy cập; mã này chỉ đọc ID nguồn nêu trên. API token và kết quả CL chỉ nằm trong RAM của trang; không đưa số điện thoại lên Firestore hoặc localStorage. Chỉ lấy B/L/O để lập chỉ mục, sau đó C/E/J/K của các dòng khớp, đọc lại B/L/O để xác nhận tiêu chí không đổi. Không truy cập CCCD. Quyền truy cập Sheet vẫn do Google quản lý.
+- Không đổi Firestore Rules V21.5, sơ đồ, đếm khách, checklist hay cấu trúc dữ liệu tiệc. CL không có thao tác ghi dữ liệu hay nhật ký sửa tiệc.
+- [Bản thử giao diện CL](./checklist-demo.html?build=21.6) chỉ có dữ liệu giả; không cần đăng nhập. 

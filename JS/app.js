@@ -1,7 +1,7 @@
 // Đăng nhập, phân quyền, sảnh, tự lưu và đồng bộ.
 // Dùng chung các biến và hàm của phan-bo.js và dem-khach.js ($, esc, ids, model, guest, ...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
   collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
@@ -216,6 +216,7 @@ $('btnLogout').onclick = async () => {
 let unsubs = [];
 let hallUnsubs = new Map();
 function stopAll() {
+  window.clReset?.(true);
   closeEvent();
   closeHall();
   unsubs.forEach((f) => f());
@@ -556,6 +557,19 @@ $('btnAddEvent').onclick = () => {
 
 /* ---------- Một tiệc: tự lưu và đồng bộ ---------- */
 const openEvent = { hid: null, eid: null, stop: null, data: null, plan: undefined };
+// Google Sheets access uses the same signed-in Google account, never a public link.
+// The token is returned to CL module memory only, not stored in Firestore/localStorage.
+window.clAccessAllowed = () => !!(me && auth.currentUser && openEvent.eid && halls.has(openEvent.hid) && (isMain() || me.halls.includes(openEvent.hid)));
+window.clGetGoogleToken = async () => {
+  const user = auth.currentUser, eid = openEvent.eid;
+  if (!user || !window.clAccessAllowed()) throw Error('Bạn không còn quyền ở tiệc này.');
+  const provider = new GoogleAuthProvider();
+  provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
+  provider.setCustomParameters({ prompt:'consent', login_hint:user.email });
+  const result = await reauthenticateWithPopup(user, provider);
+  if (auth.currentUser?.uid !== user.uid || openEvent.eid !== eid || !window.clAccessAllowed()) throw Error('Phiên hoặc tiệc đã thay đổi. Vui lòng thử lại.');
+  return GoogleAuthProvider.credentialFromResult(result)?.accessToken || '';
+};
 let focusName = false;
 const dirty = new Map(); // đường dẫn trường -> giá trị chưa gửi
 let saveTimer;
@@ -568,6 +582,7 @@ function closeEvent() {
   openEvent.stop?.();
   Object.assign(openEvent, { hid: null, eid: null, stop: null, data: null, plan: undefined });
   guestCancelInit();
+  window.clReset?.();
   checkReset();
   model = selected = guest = null;
   sync.pending = false;
