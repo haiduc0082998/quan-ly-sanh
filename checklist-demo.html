@@ -12,11 +12,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="CSS/style.css?v=after-work-v21-9">
+<link rel="stylesheet" href="CSS/style.css?v=beo-v22-0">
 </head>
-<body><header>WP SMART F&amp;B · V21.9 · Bản thử</header><main><p>Dữ liệu mẫu chỉ dùng để thử, được đặt lại khi tải lại trang. <a href="./?build=21.9">Mở web chính</a></p><section id="vEvent">
+<body><header>WP SMART F&amp;B · V22.0 · Bản thử</header><main><p>Dữ liệu mẫu chỉ dùng để thử, được đặt lại khi tải lại trang. <a href="./?build=22.0">Mở web chính</a></p><section id="vEvent">
     <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" hidden id="btnDelEvent">Xóa tiệc</button></div>
-    <nav class="tabs event-tabs" aria-label="Chức năng tiệc"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button><button id="tabAfterWork" aria-pressed="false" onclick="tab('after')">Công việc sau tiệc</button><button id="tabCL" aria-pressed="false" onclick="tab('cl')">Danh sách CL</button></nav>
+    <nav class="tabs event-tabs" aria-label="Chức năng tiệc"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button><button id="tabAfterWork" aria-pressed="false" onclick="tab('after')">Công việc sau tiệc</button><button id="tabCL" aria-pressed="false" onclick="tab('cl')">Danh sách CL</button><button id="tabBEO" aria-pressed="false" onclick="tab('beo')">BEO</button></nav>
 
     <div id="staffTab">
       <section class="panel controls"><h2>Thông tin sự kiện</h2><div class="fields">
@@ -104,22 +104,36 @@
         <p class="hint">Nữ trước, nam sau; trong mỗi nhóm: A → B → C, hạng khác ở cuối. Nhấn số điện thoại để gọi. Sao chép tên - hạng để dán vào Phân bổ nhân sự.</p>
       </div>
     </section>
+    <section id="beoTab" class="panel beo-panel" hidden>
+      <div class="beo-head"><div><h2>BEO</h2><p class="hint">Banquet Event Order · Tệp PDF của tiệc này</p></div>
+        <button type="button" id="beoUpload" hidden>Tải lên BEO PDF</button><input id="beoFile" type="file" accept="application/pdf,.pdf" hidden></div>
+      <div id="beoEmpty" class="beo-empty">Chưa có BEO cho tiệc này.<p class="hint">Chọn file PDF tối đa 5 MB để các thành viên cùng xem.</p></div>
+      <button type="button" id="beoOpen" class="beo-file" hidden><span class="beo-pdf">PDF</span><span class="beo-file-text"><strong id="beoFileName"></strong><small id="beoFileDetail"></small></span><span class="beo-view">Xem PDF →</span></button>
+      <p id="beoStatus" role="status" aria-live="polite"></p>
+    </section>
   </section>
 </main>
 
+<dialog id="beoViewer" class="beo-viewer" aria-labelledby="beoViewerTitle">
+  <header class="beo-toolbar"><div class="beo-view-head"><strong id="beoViewerTitle">BEO</strong><button type="button" id="beoClose" class="secondary">Đóng</button></div>
+    <div class="beo-view-actions"><button type="button" id="beoPrev" class="secondary" aria-label="Trang trước">‹</button><strong id="beoPageNum">Đang mở…</strong><button type="button" id="beoNext" class="secondary" aria-label="Trang sau">›</button><button type="button" id="beoZoomOut" class="secondary" aria-label="Thu nhỏ">−</button><button type="button" id="beoFit" class="secondary">Vừa màn hình</button><button type="button" id="beoZoomIn" class="secondary" aria-label="Phóng to">+</button><a id="beoNative" href="#" target="_blank" rel="noopener" hidden>Mở PDF trực tiếp ↗</a></div>
+    <p id="beoViewerStatus" role="status"></p>
+  </header><div id="beoCanvas" class="beo-canvas" aria-label="Nội dung BEO"></div>
+</dialog>
 <dialog id="printCenter" class="report-dialog" aria-labelledby="printTitle">
   <div class="print-toolbar"><div class="print-head"><b id="printTitle">Xem trước A4 ngang</b><button id="printClose" type="button" class="secondary">Đóng</button></div>
   <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
-<script src="JS/phan-bo.js?v=after-work-v21-9"></script>
-<script src="JS/dem-khach.js?v=after-work-v21-9"></script>
-<script src="JS/cl-data.js?v=after-work-v21-9"></script>
-<script src="JS/danh-sach-cl.js?v=after-work-v21-9"></script>
-<script src="JS/checklist.js?v=after-work-v21-9"></script>
-<script src="JS/after-work.js?v=after-work-v21-9"></script>
-<script src="JS/print-center.js?v=after-work-v21-9"></script>
-<script src="JS/diagram-zoom.js?v=after-work-v21-9"></script>
+<script src="JS/phan-bo.js?v=beo-v22-0"></script>
+<script src="JS/dem-khach.js?v=beo-v22-0"></script>
+<script src="JS/cl-data.js?v=beo-v22-0"></script>
+<script src="JS/danh-sach-cl.js?v=beo-v22-0"></script>
+<script src="JS/checklist.js?v=beo-v22-0"></script>
+<script src="JS/after-work.js?v=beo-v22-0"></script>
+<script src="JS/beo.js?v=beo-v22-0"></script>
+<script src="JS/print-center.js?v=beo-v22-0"></script>
+<script src="JS/diagram-zoom.js?v=beo-v22-0"></script>
 
 <script>
 window.CL_DEMO=true;
@@ -131,5 +145,25 @@ $('maleStaff').value='Nam mẫu - Fulltime\nHuy mẫu - C';
 $('btnDemo').onclick=demo;
 for(const [key,v] of Object.entries({event:'Tiệc mẫu',venue:'FELIX',layout:'6-6 | 6-6',pax:10,bar:2,belt:1,wash:1,care:0,reserve:0,special:0,time:'18:00'}))$(key).value=v;
 $('date').value='2026-12-18';
-tab('after');
+// Synthetic two-page PDF: never use a real BEO in the public demo.
+function demoBeoPdf(){
+  const stream1='BT /F1 22 Tf 56 760 Td (BEO - DEMO EVENT) Tj 0 -36 Td /F1 14 Tf (Venue: FELIX | 18:00 | 30 tables) Tj 0 -30 Td (Setup and service instructions - sample only.) Tj ET';
+  const stream2='BT /F1 22 Tf 56 760 Td (BEO - MENU AND TIMELINE) Tj 0 -36 Td /F1 14 Tf (18:00 Welcome guests) Tj 0 -30 Td (18:30 Dinner service) Tj 0 -30 Td (21:00 Post-event clearing) Tj ET';
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>',
+   '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+   '<< /Length '+stream1.length+' >>\nstream\n'+stream1+'\nendstream','<< /Length '+stream2.length+' >>\nstream\n'+stream2+'\nendstream'];
+  let s='%PDF-1.4\n',offsets=[0];
+  objects.forEach((o,i)=>{offsets.push(s.length);s+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});
+  const xref=s.length;s+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n';
+  for(let i=1;i<offsets.length;i++)s+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  s+='trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';return new TextEncoder().encode(s);
+}
+let demoBeo=null;
+window.beoCanRead=window.beoCanEdit=()=>true;
+window.beoSave=async p=>{demoBeo=p;return {...p.meta,uploadedBy:'Dữ liệu mẫu'};};
+window.beoLoad=async m=>{if(!demoBeo||m.rev!==demoBeo.meta.rev)throw Error('BEO đã thay đổi.');return beoJoin(m,demoBeo.chunks);};
+beoPrepare(new File([demoBeoPdf()],'BEO-MAU.pdf',{type:'application/pdf'})).then(async p=>beoApply(await window.beoSave(p))).catch(e=>beoMsg(e.message,true));
+tab('beo');
 </script></body></html>

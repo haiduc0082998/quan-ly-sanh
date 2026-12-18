@@ -4,7 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence,
-  collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
+  Bytes, collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
   onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -523,9 +523,7 @@ $('btnDelHall').onclick = async () => {
     for (;;) {
       const q = await getDocs(query(collection(db, 'halls', h.id, 'events'), limit(4)));
       if (q.empty) break;
-      const batch = writeBatch(db);
-      q.docs.forEach(d=>auditDelete(batch,d.ref,'event.delete',h.name+' · '+(d.data().f?.event||d.id)));
-      await batch.commit();
+      for(const d of q.docs)await deleteEventWithBeo(d.ref,h.name+' · '+(d.data().f?.event||d.id));
     }
     const holders = await getDocs(query(collection(db, 'users'), where('halls', 'array-contains', h.id)));
     for(let i=0;i<holders.docs.length;i+=4){
@@ -598,6 +596,57 @@ const openEvent = { hid: null, eid: null, stop: null, data: null, plan: undefine
 // Google Sheets access uses the same signed-in Google account, never a public link.
 // The token is returned to CL module memory only, not stored in Firestore/localStorage.
 window.clAccessAllowed = () => !!(me && auth.currentUser && openEvent.eid && halls.has(openEvent.hid) && (isMain() || isDeveloperViewer() || me.halls.includes(openEvent.hid)));
+// BEO content is separate from the realtime event document. The active
+// metadata and its chunks are committed atomically; no public download URL.
+window.beoCanRead=window.clAccessAllowed;
+window.beoCanEdit=()=>window.beoCanRead()&&!isDeveloperViewer();
+const beoPartRef=(ref,i)=>doc(ref,'beoChunks','p'+i);
+const validBeoCount=m=>beoValidMeta(m)?m.chunks:0;
+window.beoSave=async ({meta,chunks},expectedRev)=>{
+  if(!window.beoCanEdit()||!auditEnabled)throw Error('Cần quyền chỉnh sửa tiệc và Firestore Rules V22.0.');
+  if(!navigator.onLine)throw Error('Cần kết nối mạng để tải BEO lên.');
+  if(!beoValidMeta(meta)||chunks.length!==meta.chunks)throw Error('Tệp BEO không hợp lệ.');
+  const {hid,eid}=openEvent,uid=auth.currentUser.uid,ref=eventRef(hid,eid),label=eventLabel(),actor=actorNow();
+  const saved={...meta,uploadedBy:actor.actorName,uploadedEmail:actor.actorEmail,uploadedUid:actor.actorUid,uploadedAt:serverTimestamp()};
+  flush();
+  await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists())throw Error('Tiệc không còn tồn tại.');
+    if(auth.currentUser?.uid!==uid||openEvent.hid!==hid||openEvent.eid!==eid||!window.beoCanEdit())throw Error('Phiên hoặc tiệc đã thay đổi.');
+    const previous=snap.data().beo;
+    if((previous?.rev||null)!==expectedRev)throw Error('BEO vừa được người khác cập nhật. Mở lại tab và thử lại.');
+    for(let i=0;i<chunks.length;i++)tx.set(beoPartRef(ref,i),{rev:meta.rev,index:i,bytes:Bytes.fromUint8Array(chunks[i])});
+    for(let i=chunks.length;i<validBeoCount(previous);i++)tx.delete(beoPartRef(ref,i));
+    auditUpdate(tx,ref,{beo:saved,...stamp()},'event.update',label,actor);
+  });
+  return {...meta,uploadedBy:actor.actorName,uploadedEmail:actor.actorEmail,uploadedUid:actor.actorUid};
+};
+window.beoLoad=async expected=>{
+  if(!window.beoCanRead())throw Error('Bạn không có quyền xem BEO của tiệc này.');
+  const {hid,eid}=openEvent,uid=auth.currentUser.uid,ref=eventRef(hid,eid);
+  const same=()=>auth.currentUser?.uid===uid&&openEvent.eid===eid&&openEvent.hid===hid&&window.beoCanRead();
+  const snap=await getDocFromServer(ref),meta=snap.data()?.beo;
+  if(!same()||!beoValidMeta(meta)||meta.rev!==expected.rev)throw Error('BEO hoặc tiệc đã thay đổi. Vui lòng mở lại.');
+  const parts=await Promise.all(Array.from({length:meta.chunks},(_,i)=>getDocFromServer(beoPartRef(ref,i))));
+  if(!same())throw Error('Phiên hoặc tiệc đã thay đổi.');
+  const binary=parts.map((s,i)=>{
+    const d=s.data();if(!d||d.rev!==meta.rev||d.index!==i||!d.bytes?.toUint8Array)throw Error('BEO vừa thay đổi hoặc chưa đầy đủ. Vui lòng mở lại.');
+    return d.bytes.toUint8Array();
+  });
+  const bytes=await beoJoin(meta,binary);
+  if(!same())throw Error('Phiên hoặc tiệc đã thay đổi.');
+  return bytes;
+};
+// Delete PDF chunks together with their owning event. The existing owner-only
+// deletion and audit checks remain in place, even if upload races a deletion.
+async function deleteEventWithBeo(ref,label){
+  const actor=actorNow();
+  await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);if(!snap.exists())return;
+    for(let i=0;i<validBeoCount(snap.data().beo);i++)tx.delete(beoPartRef(ref,i));
+    auditDelete(tx,ref,'event.delete',label,actor);
+  });
+}
 window.clGetGoogleToken = async () => {
   const user = auth.currentUser, eid = openEvent.eid;
   if (!user || !window.clAccessAllowed()) throw Error('Bạn không còn quyền ở tiệc này.');
@@ -623,6 +672,7 @@ function closeEvent() {
   window.clReset?.();
   checkReset();
   afterReset();
+  beoReset();
   model = selected = guest = null;
   sync.pending = false;
   showSync();
@@ -658,6 +708,7 @@ function applyEvent(s) {
     guestApply(null);
     checkReset();
     afterReset();
+    beoReset();
     tab(route.checklist ? 'checklist' : false);
   }
   for (const k of FIELDS) {
@@ -674,6 +725,7 @@ function applyEvent(s) {
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
   checkApply(d.checklist, (p) => dirty.has(p));
   afterApply(d.afterWork, (p) => dirty.has(p));
+  beoApply(d.beo);
   if (!isDeveloperViewer() && !$('guestTab').hidden && !d.guest && !first && !guestInitializing) guestInit();
   lockViewerControls();
   drawEventHead();
@@ -822,10 +874,9 @@ $('btnDelEvent').onclick = () => {
   if(!isOwner() || !eid)return toast('Chỉ chủ sở hữu được xóa tiệc.');
   if(!auditEnabled)return toast('Cần cập nhật Firestore Rules V21.5 trước khi xóa.');
   if (!confirm(`Xóa tiệc “${$('event').value || 'chưa đặt tên'}” trên mọi thiết bị? Không khôi phục được.`)) return;
-  const label=eventLabel(), batch=writeBatch(db);
-  auditDelete(batch,eventRef(hid,eid),'event.delete',label);
+  const label=eventLabel();
   $('btnDelEvent').disabled=true;
-  batch.commit().then(()=>{
+  deleteEventWithBeo(eventRef(hid,eid),label).then(()=>{
     dirty.clear();closeEvent();toast('Đã xóa tiệc.');location.hash='#/sanh/'+hid;
   },fail).finally(()=>$('btnDelEvent').disabled=false);
 };
@@ -911,6 +962,7 @@ const auditField = p => {
   if(p.startsWith('guest.t.')){const [i,j]=p.split('.')[2].split('_');return 'D'+(+i+1)+' B'+(+j+1)+' · '+({m:'Mặn',c:'Chay',dp:'Dự phòng',dpOrder:'Thứ tự tăng'}[p.split('.')[3]]||'Đếm khách');}
   if(p.startsWith('guest.k.'))return 'Bếp dãy '+(+p.split('.')[2]+1);
   if(p.startsWith('checklist.custom.'))return 'Thêm hạng mục checklist · '+p.split('.')[2];
+  if(p==='beo')return 'BEO · Tải lên / thay PDF';
   if(p.startsWith('afterWork.'))return 'Sau tiệc · '+(AFTER_TASKS.find(t=>t.id===p.split('.')[1])?.title||p.split('.')[1]);
   if(p.startsWith('checklist.tasks.'))return 'Checklist · '+(typeof CHECK_TASKS!=='undefined' ? (CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.text||CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.label||p.split('.')[2]) : p.split('.')[2]);
   if(p.startsWith('checklist.people.'))return 'Nhân sự checklist';
@@ -948,6 +1000,7 @@ $('auditMore').onclick=()=>{auditLimit+=100;loadAudit();};
 
 /* Developer Viewer: read-only controls, while navigation and filters remain available. */
 function lockViewerControls() {
+  if(typeof beoRender==='function')beoRender();
   if(isDeveloperViewer()&&typeof afterRender==='function')afterRender();
   if(!isDeveloperViewer()) return;
   for(const el of document.querySelectorAll('#staffTab input,#staffTab select,#staffTab textarea,#guestTab input,#guestTab select,#checkTasks input,#checkTasks select,#checkTasks button,#checkBulkOwner,#checkBulkBtn,#checkAddName,#checkAddRole,#checkAddBtn,#checkNewTaskBtn,#checkNewTaskForm input,#checkNewTaskForm select,#checkNewTaskForm textarea,#checkNewTaskForm button')) {

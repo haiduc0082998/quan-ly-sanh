@@ -1307,3 +1307,21 @@ dialog .fields {
 .after-card{border:1px solid #d0dae2;border-radius:10px;padding:14px;background:#fff;min-width:0;display:flex;flex-direction:column;gap:8px}
 .after-card.assigned{border-left:4px solid #23815f}.after-card h3{font-size:16px;margin:0;color:#17334b}.after-timing{font-size:13px;font-weight:700;color:#77531b;background:#fff4d9;padding:7px 9px;border-radius:6px;margin:0}.after-detail{white-space:pre-line;line-height:1.5;font-size:14px;margin:0 0 5px;flex:1}.after-label{font-size:13px;font-weight:700;color:#17334b}.after-select{min-height:44px;width:100%;max-width:100%;font-size:16px}.after-chips{display:flex;flex-wrap:wrap;gap:5px}.after-chip{display:inline-flex;align-items:center;gap:6px;background:#e1f2e9;color:#155a42;padding:4px 8px;border-radius:6px;font-size:13px;font-weight:600;overflow-wrap:anywhere}.after-remove{background:transparent!important;color:#155a42!important;border:0!important;padding:0 6px!important;min-height:32px!important;font-size:19px!important;box-shadow:none!important}
 @media(max-width:850px){#vEvent .event-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#vEvent .event-tabs button{white-space:normal;min-width:0;padding:8px 4px;font-size:13px}.after-grid{grid-template-columns:1fr}.after-card{padding:12px}}
+
+/* V22.0 — private BEO file and mobile-friendly PDF viewer */
+#vEvent .event-tabs{grid-template-columns:repeat(6,max-content)}
+#vEvent .event-tabs #tabBEO.beo-ready{background:#e0f3ec;color:#105942;border-radius:8px}
+#vEvent .event-tabs #tabBEO[aria-pressed="true"]{background:#17334b;color:#fff;border-radius:8px}
+.beo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.beo-head h2{margin-bottom:4px}
+.beo-empty{padding:25px;text-align:center;border:1px dashed #abbcc8;border-radius:9px;background:#f5f8fa;color:#536978;margin-top:12px}
+.beo-file{display:flex;align-items:center;text-align:left;gap:12px;background:#f4f8fb!important;color:#17334b!important;border:1px solid #bed0dc!important;border-radius:9px;width:100%;padding:14px!important;margin-top:12px}
+.beo-pdf{background:#a32b3d;color:#fff;font-size:12px;font-weight:800;border-radius:5px;padding:11px 8px;flex-shrink:0}.beo-file-text{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;overflow-wrap:anywhere}.beo-file-text small{font-weight:400;color:#576e80}.beo-view{white-space:nowrap;font-size:14px;color:#12666f}
+#beoStatus,#beoViewerStatus{margin:9px 0 0;font-size:13px;color:#256850}#beoStatus:empty,#beoViewerStatus:empty{display:none}#beoStatus.beo-error{color:#a1283a}
+.beo-viewer{width:min(1050px,96vw);max-width:96vw;height:94vh;max-height:94vh;margin:auto;padding:0;border:1px solid #b9cbd7;border-radius:10px;background:#dce6ed;color:#17334b;overflow:hidden}
+.beo-viewer[open]{display:flex;flex-direction:column}.beo-viewer::backdrop{background:#142b3daf}
+.beo-toolbar{display:block;position:relative;background:#fff;color:#17334b;padding:10px 12px;flex:0 0 auto;border-bottom:1px solid #bac9d5}
+.beo-view-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.beo-view-head strong{overflow-wrap:anywhere;min-width:0}
+.beo-view-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}.beo-view-actions button,.beo-view-head button{min-height:38px;padding:7px 12px}.beo-view-actions a{padding:9px;color:#12647a;font-weight:700}.beo-view-actions strong{font-size:13px;white-space:nowrap}
+.beo-canvas{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px;box-sizing:border-box;text-align:center}.beo-canvas canvas{display:block;background:#fff;margin:0 auto;max-width:none;box-shadow:0 1px 7px #18364e35}
+@media(max-width:900px){#vEvent .event-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}}
+@media(max-width:600px){.beo-head button{width:100%}.beo-file{flex-wrap:wrap}.beo-view{margin-left:auto}.beo-viewer{width:98vw;max-width:98vw;height:95dvh;max-height:95dvh}.beo-toolbar{padding:8px}.beo-view-actions{gap:4px}.beo-view-actions button{padding:7px 9px}.beo-view-head strong{font-size:14px}.beo-canvas{padding:5px}}

@@ -107,3 +107,6 @@ Trong từng tiệc, bấm **+ Thêm hạng mục**, chọn giai đoạn, FOYER/
 
 ### V21.9 – Công việc sau tiệc: nhân viên nam/nữ và A4
 Chỉ lấy nhân viên từ danh sách nam/nữ, không lấy quản lý/trưởng nhóm. ALL, ALL NAM, ALL NỮ là lựa chọn động; hỗ trợ thêm cá nhân khác nhóm. Bản in 12 hạng mục 2 cột ưu tiên một trang A4 ngang, tự tăng trang nếu nội dung quá dài để tránh cắt chữ.
+
+### V22.0 – BEO PDF riêng tư
+Mỗi tiệc có một BEO hiện hành, tối đa 5 MiB. File được lưu thành các phần 768 KiB trong Firestore, metadata trong tiệc, cập nhật nguyên tử cùng audit. Người có quyền sảnh xem; người có quyền vận hành tải lên/thay PDF; Developer Viewer chỉ xem. PDF.js được đóng gói vào GitHub Pages, không gửi BEO tới dịch vụ xem bên ngoài. **Cần Publish toàn bộ firestore.rules V22.0** trong Firebase Console (vanhanhtiec) trước khi tải BEO thật. Không cần Cloud Storage hoặc Blaze. Không có dữ liệu tiệc thật trong demo.

@@ -31,6 +31,19 @@ jobs:
       - name: Test all allocation and guest workflows
         run: node --test tests/*.test.*
 
+      - name: Bundle pinned PDF.js viewer
+        run: |
+          set -e
+          tmp=$(mktemp -d)
+          cd "$tmp"
+          pkg=$(npm pack pdfjs-dist@5.6.205 --silent --ignore-scripts)
+          tar -xzf "$pkg"
+          dest="$GITHUB_WORKSPACE/vendor/pdfjs"
+          mkdir -p "$dest/legacy/build"
+          cp package/legacy/build/pdf.min.mjs package/legacy/build/pdf.worker.min.mjs "$dest/legacy/build/"
+          cp -R package/cmaps package/standard_fonts package/wasm package/iccs "$dest/"
+          cp package/LICENSE "$dest/"
+          rm -rf "$tmp"
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

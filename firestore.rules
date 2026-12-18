@@ -107,10 +107,55 @@ service cloud.firestore {
       allow update: if isMain() && audited('halls~' + hallId, 'hall.update');
       allow delete: if isRoot() && audited('halls~' + hallId, 'hall.delete');
       match /events/{eventId} {
+        function eventPath() {
+          return /databases/$(database)/documents/halls/$(hallId)/events/$(eventId);
+        }
+        function eventKey() { return 'halls~' + hallId + '~events~' + eventId; }
+        function validBeo(m) {
+          return m is map
+            && m.keys().hasOnly(['rev','name','size','chunks','sha256','uploadedBy','uploadedEmail','uploadedUid','uploadedAt'])
+            && m.rev is string && m.rev.matches('^[A-Za-z0-9-]{16,64}$')
+            && m.name is string && m.name.size() > 4 && m.name.size() <= 200
+            && m.size is int && m.size > 0 && m.size <= 5242880
+            && m.chunks is int && m.chunks >= 1 && m.chunks <= 7
+            && m.size > (m.chunks - 1) * 786432 && m.size <= m.chunks * 786432
+            && m.sha256 is string && m.sha256.matches('^[a-f0-9]{64}$')
+            && m.uploadedBy is string && m.uploadedBy.size() <= 200
+            && m.uploadedEmail == email() && m.uploadedUid == request.auth.uid
+            && m.uploadedAt == request.time;
+        }
         allow read: if canHall(hallId);
-        allow create: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create');
-        allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update');
+        allow create: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create')
+          && !request.resource.data.keys().hasAny(['beo']);
+        allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update')
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beo'])
+            || validBeo(request.resource.data.beo));
         allow delete: if isRoot() && audited('halls~' + hallId + '~events~' + eventId, 'event.delete');
+
+        // Only the currently published BEO revision is readable.
+        match /beoChunks/{partId} {
+          function activePart(d) {
+            let m = get(eventPath()).data.beo;
+            return d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks;
+          }
+          function validPart(d) {
+            let m = getAfter(eventPath()).data.beo;
+            return validBeo(m) && d.keys().hasOnly(['rev','index','bytes'])
+              && d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks
+              && partId == 'p' + string(d.index)
+              && d.bytes is bytes && d.bytes.size() ==
+                (d.index == m.chunks - 1 ? m.size - d.index * 786432 : 786432);
+          }
+          function removingOldTail() {
+            let m = getAfter(eventPath()).data.beo;
+            return validBeo(m) && resource.data.index >= m.chunks;
+          }
+          allow get: if canHall(hallId) && exists(eventPath()) && activePart(resource.data);
+          allow list: if false;
+          allow create, update: if canOperateHall(hallId) && validPart(request.resource.data);
+          allow delete: if (isRoot() && !existsAfter(eventPath()) && audited(eventKey(), 'event.delete'))
+            || (canOperateHall(hallId) && existsAfter(eventPath()) && removingOldTail());
+        }
       }
     }
   }

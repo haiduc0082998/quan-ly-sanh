@@ -19,7 +19,7 @@ function guestNextOrder() {
 const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
 
 function tab(g) {
-  const section = g === 'after' ? 'after' : g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
+  const section = g === 'beo' ? 'beo' : g === 'after' ? 'after' : g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
   $('staffTab').hidden = section !== 'staff';
   $('guestTab').hidden = section !== 'guest';
   const checklist = $('checklistTab');
@@ -28,6 +28,10 @@ function tab(g) {
   if (after) after.hidden = section !== 'after';
   $('tabAfterWork')?.setAttribute('aria-pressed', String(section === 'after'));
   if (section === 'after' && typeof afterRender === 'function') afterRender();
+  const beo = $('beoTab');
+  if(beo)beo.hidden=section!=='beo';
+  $('tabBEO')?.setAttribute('aria-pressed',String(section==='beo'));
+  if(section==='beo'&&typeof beoRender==='function')beoRender();
   const cl = $('clTab');
   if (cl) cl.hidden = section !== 'cl';
   $('tabCL')?.setAttribute('aria-pressed', String(section === 'cl'));
