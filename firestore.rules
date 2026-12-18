@@ -136,6 +136,12 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedBy == email()
         && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status != 'approved'
+          || (request.resource.data.approvedBy == email()
+            && request.resource.data.approvedAt == request.time))
+        && (request.resource.data.status != 'rejected'
+          || (request.resource.data.rejectedBy == email()
+            && request.resource.data.rejectedAt == request.time))
         && ((resource.data.status in ['draft','review']
               && request.resource.data.status in ['draft','review','approved','rejected'])
             || (resource.data.status == 'rejected'
