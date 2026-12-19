@@ -151,6 +151,7 @@ function renderConfig(){
 function render(){
  const tab=el('conveyorTab');if(!tab||tab.hidden)return;
  renderStats();renderCards();
+ const dietField=el('conDiet')?.closest('label');if(dietField)dietField.hidden=mode()==='share';
  // Do not rebuild form controls while the kitchen manager is typing.
  if(!editing||!el('conSettings')?.children.length||!api()?.canConfigure?.())renderConfig();
  const counter=el('conConnection');if(counter)counter.textContent=
@@ -227,7 +228,7 @@ function open(){
  const next=obj.eventKey();if(!next)return;
  if(context!==next){
   close();context=next;eventData=obj.eventData();
-  el('conMode').value=eventData?.f?.menu==='share'?'share':'portion';
+  el('conMode').value=String(eventData?.f?.menu||'').toLowerCase()==='share'?'share':'portion';
   unsub=obj.watch((rows,meta)=>{
    if(context!==next)return;
    receipts=rows;snapshotCache=!!meta.fromCache;snapshotPending=!!meta.hasPendingWrites;render();
