@@ -174,7 +174,7 @@ function go() {
     if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V22.7 · Developer Control Center',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V22.8 · Kitchen & Conveyor Smart Control',
       updates:{
         async list(){if(!canDeveloper())throw Error('Không có quyền Developer.');const q=await getDocs(query(collection(db,'developerUpdates'),orderBy('createdAt','desc'),limit(50)));return q.docs.map(x=>({id:x.id,...x.data()}));},
         async create(item){if(!isOwner()||!ownerDev)throw Error('Chỉ Chủ sở hữu – Developer được đăng cập nhật.');
@@ -811,7 +811,7 @@ function closeEvent() {
 }
 function startEvent() {
   const { hid, eid } = route;
-  if (openEvent.eid === eid) return show('vEvent');
+  if (openEvent.eid === eid) { if(route.conveyor)tab('conveyor');return show('vEvent'); }
   Object.assign(openEvent, { hid, eid, data: null, plan: undefined });
   show('vLoading');
   openEvent.stop = onSnapshot(eventRef(hid, eid), { includeMetadataChanges: true }, (s) => {
