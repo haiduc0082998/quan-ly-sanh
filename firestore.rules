@@ -200,11 +200,41 @@ service cloud.firestore {
         }
         allow read: if canHall(hallId);
         allow create: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create')
-          && !request.resource.data.keys().hasAny(['beo']);
+          && !request.resource.data.keys().hasAny(['beo','conveyor']);
+        function validConveyorDish(d) {
+          return d is map && d.keys().hasOnly(['name','capacity'])
+            && d.keys().hasAll(['name','capacity'])
+            && d.name is string && d.name.size() >= 1 && d.name.size() <= 70
+            && d.capacity is int && d.capacity in [4,5,6,7,8,9,10,11];
+        }
+        function validConveyorOptional(ds, id) {
+          return !(id in ds) || validConveyorDish(ds[id]);
+        }
         function validConveyorConfig(c) {
           return c is map
             && c.keys().hasOnly(['dishes']) && c.keys().hasAll(['dishes'])
-            && c.dishes is map && c.dishes.size() >= 1 && c.dishes.size() <= 20;
+            && c.dishes is map && c.dishes.size() >= 1 && c.dishes.size() <= 20
+            && c.dishes.keys().hasOnly(['d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11','d12','d13','d14','d15','d16','d17','d18','d19','d20'])
+            && validConveyorOptional(c.dishes, 'd1')
+            && validConveyorOptional(c.dishes, 'd2')
+            && validConveyorOptional(c.dishes, 'd3')
+            && validConveyorOptional(c.dishes, 'd4')
+            && validConveyorOptional(c.dishes, 'd5')
+            && validConveyorOptional(c.dishes, 'd6')
+            && validConveyorOptional(c.dishes, 'd7')
+            && validConveyorOptional(c.dishes, 'd8')
+            && validConveyorOptional(c.dishes, 'd9')
+            && validConveyorOptional(c.dishes, 'd10')
+            && validConveyorOptional(c.dishes, 'd11')
+            && validConveyorOptional(c.dishes, 'd12')
+            && validConveyorOptional(c.dishes, 'd13')
+            && validConveyorOptional(c.dishes, 'd14')
+            && validConveyorOptional(c.dishes, 'd15')
+            && validConveyorOptional(c.dishes, 'd16')
+            && validConveyorOptional(c.dishes, 'd17')
+            && validConveyorOptional(c.dishes, 'd18')
+            && validConveyorOptional(c.dishes, 'd19')
+            && validConveyorOptional(c.dishes, 'd20');
         }
         allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beo'])
