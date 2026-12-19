@@ -1,0 +1,39 @@
+name: V22.8 Conveyor checks
+on:
+  pull_request:
+    paths:
+      - 'JS/conveyor.js'
+      - 'JS/app.js'
+      - 'JS/dem-khach.js'
+      - 'index.html'
+      - 'firestore.rules'
+      - 'tests/conveyor.test.mjs'
+      - '.github/workflows/conveyor-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'JS/conveyor.js'
+      - 'JS/app.js'
+      - 'JS/dem-khach.js'
+      - 'index.html'
+      - 'firestore.rules'
+      - 'tests/conveyor.test.mjs'
+      - '.github/workflows/conveyor-checks.yml'
+permissions:
+  contents: read
+jobs:
+  conveyor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JS syntax
+        run: |
+          node --check JS/conveyor.js
+          node --check JS/dem-khach.js
+          node --check JS/app.js
+          node --check JS/developer-console.js
+      - name: Unit tests for Firebase receipt tally
+        run: node --test tests/conveyor.test.mjs
