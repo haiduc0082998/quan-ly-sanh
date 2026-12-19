@@ -13,6 +13,7 @@ const DEFAULTS=[
  {id:'d6',name:'Kem',capacity:10}
 ];
 let context='',eventData=null,receipts=[],unsub=null,editing=false,draft=null,lastId='',lastPromise=null,pendingCount=0,snapshotCache=false,snapshotPending=false;
+const lastTouch=new Map();
 const mode=()=>el('conMode')?.value||'portion';
 const kitchen=()=>el('conKitchen')?.value||'F2';
 const side=()=>el('conSide')?.value||'receive';
@@ -87,7 +88,7 @@ function renderCards(){
  const t=totals(),m=mode(),k=kitchen(),s=side(),d=diet();
  root.replaceChildren();
  const options=m==='share'?[{id:'share',name:'Share · 1 bàn = 1 mâm',capacity:1}]:dishes();
- const can=api()?.canTap?.()===true;
+ const can=api()?.canTap?.()===true && (m==='share'||!!eventData?.conveyor?.dishes);
  if(!options.length){root.append(node('p','hint','Chưa có món nào. Quản lý cần lưu cấu hình món.'));return;}
  for(const dish of options){
   const target=t.sum[k][m==='share'?'share':d];
@@ -149,7 +150,9 @@ function renderConfig(){
 }
 function render(){
  const tab=el('conveyorTab');if(!tab||tab.hidden)return;
- renderStats();renderCards();renderConfig();
+ renderStats();renderCards();
+ // Do not rebuild form controls while the kitchen manager is typing.
+ if(!editing||!el('conSettings')?.children.length||!api()?.canConfigure?.())renderConfig();
  const counter=el('conConnection');if(counter)counter.textContent=
   snapshotCache?'Đang hiển thị cache — chưa xác nhận kết nối Firebase':
   (pendingCount||snapshotPending)?'Đang đồng bộ Firebase…':'Firestore · Đã đồng bộ';
@@ -160,6 +163,10 @@ async function tap(id,capacity,kind,units){
  if(api()?.canTap?.()!==true||totals().missing)return status('Bạn không có quyền hoặc chưa có dữ liệu Đếm khách.',true);
  if(!navigator.onLine)return status('Mất kết nối mạng. Chưa ghi nhận mâm.',true);
  if(mode()==='portion'&&!eventData?.conveyor?.dishes)return status('Quản lý cần lưu cấu hình món trước khi bắt đầu.',true);
+ const touchKey=[context,kitchen(),side(),diet(),id,kind].join(':');
+ const now=Date.now();if(now-(lastTouch.get(touchKey)||0)<280)return status('Đã bỏ qua lần chạm quá nhanh để tránh đếm trùng.');
+ lastTouch.set(touchKey,now);
+ try{navigator.vibrate?.(35);}catch(_){}
  const key=context,payload={dishId:id,kitchen:kitchen(),diet:diet(),side:side(),kind,units,capacity};
  pendingCount++;render();
  try{
@@ -190,7 +197,6 @@ async function save(){
   out[d.id]={name:d.name.trim(),capacity:d.capacity};
  }
  if(!Object.keys(out).length)return status('Phải có ít nhất một món.',true);
- const before=eventData?.conveyor?.dishes||{};
  for(const old of receipts.filter(r=>r.action==='count'&&!receipts.some(x=>x.action==='undo'&&x.originalId===r.id))){
   if(old.dishId==='share')continue;
   if(!out[old.dishId]||out[old.dishId].capacity!==old.capacity)
@@ -230,7 +236,7 @@ function open(){
  render();
 }
 function close(){
- unsub?.();unsub=null;context='';eventData=null;receipts=[];lastId='';lastPromise=null;editing=false;draft=null;pendingCount=0;snapshotCache=false;snapshotPending=false;
+ unsub?.();unsub=null;context='';eventData=null;receipts=[];lastId='';lastPromise=null;editing=false;draft=null;pendingCount=0;snapshotCache=false;snapshotPending=false;lastTouch.clear();
 }
 window.wpConveyorOpen=open;
 window.wpConveyorClose=close;
