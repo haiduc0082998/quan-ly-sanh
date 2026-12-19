@@ -267,7 +267,9 @@ service cloud.firestore {
               && d.capacity is int && d.units is int && d.units > 0
               && ((d.dishId == 'share' && d.diet == 'all'
                     && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
-                || (d.dishId.matches('^d([1-9]|1[0-9]|20)
+                || (d.dishId.matches('^d([1-9]|1[0-9]|20)$') && d.dishId in dishConfig()
+                    && d.diet == 'all' && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
+                || (d.dishId.matches('^d([1-9]|1[0-9]|20)$')
                   && d.dishId in dishConfig() && d.diet in ['m','c']
                   && dishConfig()[d.dishId] is map
                   && dishConfig()[d.dishId].capacity is int

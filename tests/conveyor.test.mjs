@@ -100,3 +100,19 @@ test('Share eligibility ignores setup capacity and excludes five guests',()=>{
  assert.equal(w.wpConveyorMath.totals().sum.ALL.share,4);
  assert.equal(w.wpConveyorMath.dishes().length,7);
 });
+
+test('Pending count and undo do not alter confirmed totals; cache cannot erase server tally',()=>{
+ const eventData={guest:guestFixture(),conveyor:{dishes:{d1:{name:'Món 1',capacity:6}}}};
+ const w=createHarness(eventData);let receive;
+ w.wpConveyorAPI={canRead:()=>true,eventKey:()=>'h/e',eventData:()=>eventData,watch:cb=>{receive=cb;return ()=>{};}};
+ w.wpConveyorOpen();
+ const a={id:'a',action:'count',dishId:'d1',kitchen:'F2',diet:'all',side:'receive',kind:'tray',units:1,capacity:1};
+ const count=()=>w.wpConveyorMath.tally('d1','F2','all','receive').units;
+ receive([a],{fromCache:true,hasPendingWrites:false});assert.equal(count(),0);
+ receive([{...a,pending:true}],{fromCache:false,hasPendingWrites:true});assert.equal(count(),0);
+ receive([],{fromCache:false,hasPendingWrites:false});assert.equal(count(),0);
+ receive([a],{fromCache:false,hasPendingWrites:false});assert.equal(count(),1);
+ receive([],{fromCache:true,hasPendingWrites:false});assert.equal(count(),1);
+ receive([a,{id:'u',action:'undo',originalId:'a',pending:true}],{fromCache:false,hasPendingWrites:true});assert.equal(count(),1);
+ receive([a,{id:'u',action:'undo',originalId:'a'}],{fromCache:false,hasPendingWrites:false});assert.equal(count(),0);
+});

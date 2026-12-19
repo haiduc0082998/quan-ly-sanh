@@ -5,7 +5,7 @@
 'use strict';
 const el=id=>document.getElementById(id);
 const DEFAULTS=Array.from({length:7},(_,i)=>({id:'d'+(i+1),name:'Món '+(i+1),capacity:6}));
-let context='',eventData=null,receipts=[],unsub=null,editing=false,draft=null,lastId='',lastPromise=null,pendingCount=0,snapshotCache=false,snapshotPending=false;
+let context='',eventData=null,receipts=[],unsub=null,editing=false,draft=null,lastId='',lastPromise=null,pendingCount=0,snapshotCache=false,snapshotPending=false,serverReady=false,writeErrors=[];
 const lastTouch=new Map();
 const mode=()=>el('conMode')?.value||'portion';
 const kitchen=()=>el('conKitchen')?.value||'F2';
@@ -42,8 +42,9 @@ function totals(){
  return {sum,done,open,dp,missing:false};
 }
 function activeReceipts(){
- const undone=new Set(receipts.filter(r=>r.action==='undo').map(r=>r.originalId));
- return receipts.filter(r=>r.action==='count'&&!undone.has(r.id));
+ const confirmed=receipts.filter(r=>!r.pending);
+ const undone=new Set(confirmed.filter(r=>r.action==='undo').map(r=>r.originalId));
+ return confirmed.filter(r=>r.action==='count'&&!undone.has(r.id));
 }
 function tally(id,k,d,s){
  const rows=activeReceipts().filter(r=>r.dishId===id&&r.kitchen===k&&r.diet===d&&r.side===s);
@@ -95,11 +96,13 @@ function renderCards(){
   card.append(node('h3','',dish.name),node('small','',m==='share'?'1 bàn / mâm':dish.capacity+' phần / mâm · '+(d==='m'?'Khách mặn':'Khách chay')));
   card.append(node('p','con-need','Cần: '+Math.floor(target/dish.capacity)+' mâm nguyên'+(target%dish.capacity?' + '+target%dish.capacity+' phần lẻ':'')));
   const big=node('button','con-touch', '+1 MÂM');
-  big.type='button';big.disabled=!can||missing||mixed;
-  if(!missing&&own.units>=target)big.classList.add(own.units===target?'con-enough':'con-over');
+  big.type='button';big.disabled=!can||missing||mixed||!serverReady||snapshotCache;
+  if(serverReady&&!snapshotCache&&!missing&&own.units>=target)big.classList.add(own.units===target?'con-enough':'con-over');
   const count=node('strong','',own.trays+' mâm đã ghi nhận');
   const line=node('span','',own.units+'/'+target+(m==='share'?' bàn':' phần'));
   big.append(count,line);
+  const waiting=receipts.filter(r=>r.pending&&r.action==='count'&&r.dishId===dish.id&&r.kitchen===k&&r.diet===d&&r.side===s).length;
+  if(waiting)big.append(node('span','','Chờ xác nhận: '+waiting+' lượt'));
   big.onclick=()=>tap(dish.id,dish.capacity,'tray',dish.capacity);
   card.append(big);
   if(m==='portion'){
@@ -107,11 +110,11 @@ function renderCards(){
    const select=node('select');select.setAttribute('aria-label','Số phần lẻ cho '+dish.name);
    for(let p=1;p<dish.capacity;p++){const o=node('option','',p+' phần lẻ');o.value=String(p);select.append(o);}
    const btn=node('button','secondary','+ Ghi nhận lẻ');
-   btn.type='button';btn.disabled=!can||missing||mixed;
+   btn.type='button';btn.disabled=!can||missing||mixed||!serverReady||snapshotCache;
    btn.onclick=()=>tap(dish.id,dish.capacity,'partial',Number(select.value));
    row.append(select,btn);card.append(row);
   }
-  const verdict=node('p','con-verdict',missing?'Chưa có chỉ tiêu':remain>0?'THIẾU '+remain+(m==='share'?' bàn':' phần'):remain===0?'ĐÃ ĐỦ':'DƯ '+(-remain)+(m==='share'?' bàn':' phần'));
+  const verdict=node('p','con-verdict',!serverReady||snapshotCache?'Chưa xác nhận số liệu từ Firebase':missing?'Chưa có chỉ tiêu':remain>0?'THIẾU '+remain+(m==='share'?' bàn':' phần'):remain===0?'ĐÃ ĐỦ':'DƯ '+(-remain)+(m==='share'?' bàn':' phần'));
   verdict.classList.add(remain===0&&!missing?'con-ok':remain<0&&!missing?'con-bad':'con-short');
   card.append(verdict);
   const difference=sent.units-received.units;
@@ -129,7 +132,7 @@ function renderHistory(){
  const root=el('conHistory');if(!root)return;root.replaceChildren();
  if(!receipts.length){root.append(node('p','hint','Chưa có lượt ghi nhận nào.'));return;}
  const byId=new Map(receipts.map(x=>[x.id,x]));
- const rows=[...receipts].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0)).slice(0,30);
+ const rows=receipts.filter(r=>!r.pending).sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0)).slice(0,30);
  for(const r of rows){
   const undo=r.action==='undo',original=undo?byId.get(r.originalId):r;
   if(!original)continue;
@@ -173,14 +176,15 @@ function render(){
  // Do not rebuild form controls while the kitchen manager is typing.
  if(!editing||!el('conSettings')?.children.length||!api()?.canConfigure?.())renderConfig();
  const counter=el('conConnection');if(counter)counter.textContent=
-  snapshotCache?'Đang hiển thị cache — chưa xác nhận kết nối Firebase':
-  (pendingCount||snapshotPending)?'Đang đồng bộ Firebase…':'Firestore · Đã đồng bộ';
+  !serverReady||snapshotCache?'Chưa xác nhận kết nối Firebase — tạm khóa ghi mâm':
+  (pendingCount||snapshotPending)?'Đang chờ Firebase xác nhận · '+pendingCount+' lượt':'Firestore · Đã đồng bộ';
+ const err=el('conWriteErrors');if(err){err.hidden=!writeErrors.length;err.textContent=writeErrors.length?'Có '+writeErrors.length+' lượt ghi thất bại trong phiên này. Đối chiếu lịch sử trước khi đếm lại. '+writeErrors.slice(-3).join(' | '):'';}
  const info=el('conConfigInfo');if(info)info.textContent=eventData?.conveyor?.dishes?
   'Đã lưu cấu hình món trên Firebase.':'Chưa lưu cấu hình món: quản lý phải chọn "Lưu cấu hình" trước khi đếm Share hoặc Portion.';
 }
 async function tap(id,capacity,kind,units){
  if(api()?.canTap?.()!==true||totals().missing)return status('Bạn không có quyền hoặc chưa có dữ liệu Đếm khách.',true);
- if(!navigator.onLine)return status('Mất kết nối mạng. Chưa ghi nhận mâm.',true);
+ if(!navigator.onLine||!serverReady||snapshotCache)return status('Chưa có kết nối Firebase xác nhận. Chưa ghi nhận mâm.',true);
  if(!eventData?.conveyor?.dishes)return status('Quản lý cần lưu cấu hình món trước khi bắt đầu.',true);
  const currentArea=kitchen(),currentDiet=diet(),otherAreas=currentArea==='ALL'?['F2','F3']:['ALL'];
  if(activeReceipts().some(r=>r.dishId===id&&r.diet===currentDiet&&otherAreas.includes(r.kitchen)))
@@ -196,8 +200,8 @@ async function tap(id,capacity,kind,units){
   lastId=receiptId;lastPromise=done;
   await done;if(context!==key)return;
   status('✓ Đã lưu '+(kind==='tray'?'mâm nguyên':'phần lẻ')+' cho '+names[payload.side]+'.');
- }catch(e){if(context===key)status('Không lưu được: '+(e.message||e),true);}
- finally{pendingCount=Math.max(0,pendingCount-1);render();}
+ }catch(e){if(context===key){writeErrors.push(id+' · '+payload.kitchen+' · '+names[payload.side]+': '+(e.message||e));status('Không lưu được: '+(e.message||e),true);}}
+ finally{if(context===key){pendingCount=Math.max(0,pendingCount-1);render();}}
 }
 async function undo(){
  if(!lastId||!api()?.canTap?.())return;
@@ -253,13 +257,15 @@ function open(){
   el('conMode').value=String(eventData?.f?.menu||'').toLowerCase()==='share'?'share':'portion';
   unsub=obj.watch((rows,meta)=>{
    if(context!==next)return;
-   receipts=rows;snapshotCache=!!meta.fromCache;snapshotPending=!!meta.hasPendingWrites;render();
-  },e=>status('Lỗi Firestore: '+(e.message||e),true));
+   snapshotCache=!!meta.fromCache;snapshotPending=!!meta.hasPendingWrites;
+   if(!snapshotCache){serverReady=true;receipts=rows;}else if(!serverReady){receipts=[];}
+   render();
+  },e=>{if(context!==next)return;serverReady=false;status('Lỗi Firestore: '+(e.message||e),true);render();});
  }
  render();
 }
 function close(){
- unsub?.();unsub=null;context='';eventData=null;receipts=[];lastId='';lastPromise=null;editing=false;draft=null;pendingCount=0;snapshotCache=false;snapshotPending=false;lastTouch.clear();
+ unsub?.();unsub=null;context='';eventData=null;receipts=[];lastId='';lastPromise=null;editing=false;draft=null;pendingCount=0;snapshotCache=false;snapshotPending=false;serverReady=false;writeErrors=[];lastTouch.clear();
 }
 window.wpConveyorOpen=open;
 window.wpConveyorClose=close;

@@ -174,7 +174,7 @@ function go() {
     if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V22.8 · Kitchen & Conveyor Smart Control',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V23.1 · Kitchen & Conveyor Smart Control',
       updates:{
         async list(){if(!canDeveloper())throw Error('Không có quyền Developer.');const q=await getDocs(query(collection(db,'developerUpdates'),orderBy('createdAt','desc'),limit(50)));return q.docs.map(x=>({id:x.id,...x.data()}));},
         async create(item){if(!isOwner()||!ownerDev)throw Error('Chỉ Chủ sở hữu – Developer được đăng cập nhật.');
@@ -686,7 +686,7 @@ window.wpConveyorAPI={
    const current=conveyorSession();
    return onSnapshot(conveyorCollection(),{includeMetadataChanges:true},snap=>{
      if(conveyorSession()!==current)return;
-     onData(snap.docs.map(x=>({id:x.id,...x.data()})),snap.metadata);
+     onData(snap.docs.map(x=>({id:x.id,...x.data(),pending:x.metadata.hasPendingWrites})),snap.metadata);
    },onError);
  },
  tap:(input)=>{
