@@ -1338,3 +1338,60 @@ dialog .fields {
 .account-group > h2 { margin: 0; }
 .account-group > .hint { margin: 0 0 4px; }
 .account-group > .item { min-width: 0; }
+
+
+/* V22.8 — Kitchen & Conveyor mobile/tablet touch controls */
+#vEvent .event-tabs{grid-template-columns:repeat(7,max-content)}
+#vEvent .event-tabs #tabConveyor[aria-pressed="true"]{background:#17364d;color:#fff;border-color:#17364d}
+.con-panel{min-width:0}
+.con-heading,.con-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.con-heading h2{margin-bottom:4px}
+.con-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.con-stat{background:#f0f6fb;border:1px solid #c5d6e3;padding:12px;border-radius:10px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.con-stat strong{font-size:20px;color:#143c52}
+.con-toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.con-toolbar label,.con-field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:13px;min-width:0}
+.con-toolbar select,.con-setting input,.con-setting select{min-width:0;width:100%;min-height:46px;font:inherit;padding:8px}
+.con-actions{margin:12px 0}
+#conConnection{font-size:13px;color:#346377;font-weight:600}
+#conConfigInfo,#conStatus{margin:8px 0;font-size:13px}
+#conStatus.con-error{color:#a21d2b;font-weight:700}
+.con-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.con-card{border:1px solid #c5d6e3;border-radius:14px;padding:13px;background:#fff;min-width:0;display:flex;flex-direction:column;gap:8px}
+.con-card h3{margin:0;color:#17364d;font-size:18px}
+.con-card small{font-size:13px;color:#53697c}
+.con-need{margin:0;font-size:13px;font-weight:700;color:#21475c}
+button.con-touch{touch-action:manipulation;user-select:none;background:#17364d!important;color:#fff!important;border:2px solid transparent!important;border-radius:14px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;font-size:22px;font-weight:800}
+button.con-touch strong{font-size:23px;color:inherit}
+button.con-touch span{font-size:15px;color:inherit}
+button.con-touch.con-enough{background:#166534!important}
+button.con-touch.con-over{background:#aa3030!important}
+button.con-touch:disabled{opacity:.55;cursor:not-allowed}
+.con-partial{display:flex;gap:8px}
+.con-partial select{width:42%;min-width:0}
+.con-partial button{flex:1;min-width:0;min-height:48px}
+.con-verdict{margin:0;font-weight:800;text-align:center;padding:8px;border-radius:8px}
+.con-verdict.con-short{background:#fff1d8;color:#8a440c}
+.con-verdict.con-ok{background:#d9fbe4;color:#166534}
+.con-verdict.con-bad{background:#ffe2e2;color:#9f2121}
+.con-check{font-size:13px;margin:0;color:#42596b;border-top:1px solid #e4edf4;padding-top:9px}
+.con-check.con-diff{color:#a1283a;font-weight:800}
+.con-config{margin-top:18px;border-top:1px solid #c4d4df;padding:14px;background:#f5f9fc;border-radius:10px}
+.con-setting{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:12px;align-items:end;margin:10px 0}
+.con-setting>button{min-height:46px}
+.con-panel:fullscreen{background:#edf2f5;overflow:auto;padding:20px}
+.con-panel:fullscreen .con-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){
+ #vEvent .event-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .con-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .con-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .con-panel:fullscreen .con-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:590px){
+ .con-stats{grid-template-columns:1fr 1fr}
+ .con-cards,.con-panel:fullscreen .con-cards{grid-template-columns:1fr}
+ .con-setting{grid-template-columns:minmax(0,1fr) 110px}
+ .con-setting>button{grid-column:1/-1}
+ button.con-touch{min-height:135px}
+}
+@media print{#conveyorTab{display:none!important}}
