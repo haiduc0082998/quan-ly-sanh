@@ -4,14 +4,7 @@
 (function(){
 'use strict';
 const el=id=>document.getElementById(id);
-const DEFAULTS=[
- {id:'d1',name:'Súp',capacity:10},
- {id:'d2',name:'Khai vị',capacity:6},
- {id:'d3',name:'Món chính',capacity:6},
- {id:'d4',name:'Bò – bánh mì',capacity:5},
- {id:'d5',name:'Bánh tráng miệng',capacity:6},
- {id:'d6',name:'Kem',capacity:10}
-];
+const DEFAULTS=Array.from({length:7},(_,i)=>({id:'d'+(i+1),name:'Món '+(i+1),capacity:6}));
 let context='',eventData=null,receipts=[],unsub=null,editing=false,draft=null,lastId='',lastPromise=null,pendingCount=0,snapshotCache=false,snapshotPending=false;
 const lastTouch=new Map();
 const mode=()=>el('conMode')?.value||'portion';
@@ -29,7 +22,7 @@ function dishes(){
    .map(([id,d])=>({id,name:d.name,capacity:d.capacity}));
 }
 function totals(){
- const sum={F2:{m:0,c:0,share:0},F3:{m:0,c:0,share:0}},g=eventData?.guest;
+ const sum={F2:{m:0,c:0,share:0},F3:{m:0,c:0,share:0},ALL:{m:0,c:0,share:0}},g=eventData?.guest;
  let done=0,open=0,dp=0;
  if(!g||!Array.isArray(g.n))return {sum,done,open,dp,missing:true};
  const layout=g.n;
@@ -39,12 +32,13 @@ function totals(){
    const t=g.t?.[i+'_'+j]||{};
    if(t.dp){dp++;continue;}
    open++;if(t.m!=null&&t.c!=null)done++;
-   if(!Object.prototype.hasOwnProperty.call(sum,k))continue;
+   if(!['F2','F3'].includes(k))continue;
    const m=Number(t.m)||0,c=Number(t.c)||0;
    sum[k].m+=m;sum[k].c+=c;
    if(m>5)sum[k].share++;
   }
  });
+ for(const field of ['m','c','share'])sum.ALL[field]=sum.F2[field]+sum.F3[field];
  return {sum,done,open,dp,missing:false};
 }
 function activeReceipts(){
@@ -68,9 +62,9 @@ function input(tag,value,label){
 function renderStats(){
  const t=totals(),root=el('conStats');if(!root)return;
  root.replaceChildren();
- for(const k of ['F2','F3']){
+ for(const k of ['F2','F3','ALL']){
   const x=node('article','con-stat'),v=t.sum[k];
-  x.append(node('strong','',k),node('span','',v.m+' mặn · '+v.c+' chay'),node('span','',v.share+' bàn Share'));
+  x.append(node('strong','',k==='ALL'?'Full sảnh':k),node('span','',v.m+' mặn · '+v.c+' chay'),node('span','',v.share+' bàn Share'));
   root.append(x);
  }
  const x=node('article','con-stat');
@@ -94,6 +88,8 @@ function renderCards(){
   const target=t.sum[k][m==='share'?'share':d];
   const sent=tally(dish.id,k,d,'send'),received=tally(dish.id,k,d,'receive');
   const own=s==='send'?sent:received,remain=target-own.units,missing=t.missing;
+  const otherAreas=k==='ALL'?['F2','F3']:['ALL'];
+  const mixed=activeReceipts().some(r=>r.dishId===dish.id&&r.diet===d&&otherAreas.includes(r.kitchen));
   const card=node('article','con-card');
   card.append(node('h3','',dish.name),node('small','',m==='share'?'1 bàn / mâm':dish.capacity+' phần / mâm · '+(d==='m'?'Khách mặn':'Khách chay')));
   card.append(node('p','con-need','Cần: '+Math.floor(target/dish.capacity)+' mâm nguyên'+(target%dish.capacity?' + '+target%dish.capacity+' phần lẻ':'')));
@@ -120,6 +116,7 @@ function renderCards(){
   const difference=sent.units-received.units;
   const check=node('p','con-check','Bếp xuất: '+sent.units+' · F&B nhận: '+received.units+' · Chênh lệch: '+difference);
   if(difference!==0)check.classList.add('con-diff');card.append(check);
+  if(mixed)card.append(node('p','con-diff','Có lượt đếm ở chế độ khu vực khác. Sổ Full sảnh và F2/F3 độc lập; không cộng chung.'));
   root.append(card);
  }
  const undo=el('conUndo');if(undo){
@@ -140,7 +137,7 @@ function renderHistory(){
   const time=stamp?stamp.toLocaleString('vi-VN'):'Đang đồng bộ';
   const row=node('div','con-receipt');
   row.append(node('strong','',undo?'↶ Hoàn tác · '+dish:'+1 lượt · '+dish));
-  row.append(node('span','',original.kitchen+' · '+(names[original.side]||original.side)+' · '+(original.kind==='tray'?'Mâm nguyên':'Phần lẻ')+' · '+original.units+' phần/bàn'));
+  row.append(node('span','',(original.kitchen==='ALL'?'Full sảnh':original.kitchen)+' · '+(names[original.side]||original.side)+' · '+(original.kind==='tray'?'Mâm nguyên':'Phần lẻ')+' · '+original.units+' phần/bàn'));
   row.append(node('small','',time+' · '+(r.actorEmail||'Chưa có tài khoản')));
   root.append(row);
  }
@@ -149,6 +146,7 @@ function renderConfig(){
  const area=el('conConfig');if(!area)return;
  const allowed=api()?.canConfigure?.()===true;
  el('conEdit').hidden=!allowed;
+ el('conEdit').textContent=editing?'Đóng thiết lập menu':eventData?.conveyor?.dishes?'Chỉnh sửa menu':'+ Thiết lập menu';
  if(!editing||!allowed){area.hidden=true;return;}
  area.hidden=false;
  const root=el('conSettings');root.replaceChildren();
@@ -228,7 +226,7 @@ async function save(){
 }
 function bind(){
  for(const id of ['conKitchen','conMode','conDiet','conSide'])el(id).onchange=()=>{lastId='';lastPromise=null;render();};
- el('conEdit').onclick=()=>{editing=!editing;draft=dishes().map(x=>({...x}));render();};
+ el('conEdit').onclick=()=>{editing=!editing;draft=dishes().map(x=>({...x}));renderConfig();if(editing)el('conConfig')?.scrollIntoView?.({block:'nearest'});};
  el('conAddDish').onclick=()=>{
   const used=new Set(draft.map(d=>d.id));
   const n=Array.from({length:20},(_,i)=>'d'+(i+1)).find(x=>!used.has(x));
@@ -261,6 +259,6 @@ window.wpConveyorOpen=open;
 window.wpConveyorClose=close;
 window.wpConveyorApplyEvent=d=>{eventData=d;render();};
 window.wpConveyorRefresh=render;
-window.wpConveyorMath={totals,activeReceipts,tally};
+window.wpConveyorMath={totals,activeReceipts,tally,dishes};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 })();
