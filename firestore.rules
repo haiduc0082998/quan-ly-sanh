@@ -261,7 +261,7 @@ service cloud.firestore {
               && d.keys().hasAll(['action','dishId','kitchen','diet','side','kind','units',
                 'capacity','actorEmail','actorUid','at'])
               && d.action == 'count' && receiptActor(d)
-              && d.dishId is string && d.kitchen in ['F2','F3']
+              && d.dishId is string && d.kitchen in ['F2','F3','ALL']
               && d.side in ['send','receive'] && d.diet in ['m','c','all']
               && d.kind in ['tray','partial']
               && d.capacity is int && d.units is int && d.units > 0
