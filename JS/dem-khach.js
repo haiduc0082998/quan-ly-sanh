@@ -19,7 +19,7 @@ function guestNextOrder() {
 const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
 
 function tab(g) {
-  const section = g === 'beo' ? 'beo' : g === 'after' ? 'after' : g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
+  const section = g === 'conveyor' ? 'conveyor' : g === 'beo' ? 'beo' : g === 'after' ? 'after' : g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
   $('staffTab').hidden = section !== 'staff';
   $('guestTab').hidden = section !== 'guest';
   const checklist = $('checklistTab');
@@ -32,6 +32,10 @@ function tab(g) {
   if(beo)beo.hidden=section!=='beo';
   $('tabBEO')?.setAttribute('aria-pressed',String(section==='beo'));
   if(section==='beo'&&typeof beoRender==='function')beoRender();
+  const conveyor = $('conveyorTab');
+  if(conveyor)conveyor.hidden=section!=='conveyor';
+  $('tabConveyor')?.setAttribute('aria-pressed',String(section==='conveyor'));
+  if(section==='conveyor')window.wpConveyorOpen?.();
   const cl = $('clTab');
   if (cl) cl.hidden = section !== 'cl';
   $('tabCL')?.setAttribute('aria-pressed', String(section === 'cl'));

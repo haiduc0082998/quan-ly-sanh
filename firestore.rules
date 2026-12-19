@@ -200,11 +200,97 @@ service cloud.firestore {
         }
         allow read: if canHall(hallId);
         allow create: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.create')
-          && !request.resource.data.keys().hasAny(['beo']);
+          && !request.resource.data.keys().hasAny(['beo','conveyor']);
+        function validConveyorDish(d) {
+          return d is map && d.keys().hasOnly(['name','capacity'])
+            && d.keys().hasAll(['name','capacity'])
+            && d.name is string && d.name.size() >= 1 && d.name.size() <= 70
+            && d.capacity is int && d.capacity in [4,5,6,7,8,9,10,11];
+        }
+        function validConveyorOptional(ds, id) {
+          return !(id in ds) || validConveyorDish(ds[id]);
+        }
+        function validConveyorConfig(c) {
+          return c is map
+            && c.keys().hasOnly(['dishes']) && c.keys().hasAll(['dishes'])
+            && c.dishes is map && c.dishes.size() >= 1 && c.dishes.size() <= 20
+            && c.dishes.keys().hasOnly(['d1','d2','d3','d4','d5','d6','d7','d8','d9','d10','d11','d12','d13','d14','d15','d16','d17','d18','d19','d20'])
+            && validConveyorOptional(c.dishes, 'd1')
+            && validConveyorOptional(c.dishes, 'd2')
+            && validConveyorOptional(c.dishes, 'd3')
+            && validConveyorOptional(c.dishes, 'd4')
+            && validConveyorOptional(c.dishes, 'd5')
+            && validConveyorOptional(c.dishes, 'd6')
+            && validConveyorOptional(c.dishes, 'd7')
+            && validConveyorOptional(c.dishes, 'd8')
+            && validConveyorOptional(c.dishes, 'd9')
+            && validConveyorOptional(c.dishes, 'd10')
+            && validConveyorOptional(c.dishes, 'd11')
+            && validConveyorOptional(c.dishes, 'd12')
+            && validConveyorOptional(c.dishes, 'd13')
+            && validConveyorOptional(c.dishes, 'd14')
+            && validConveyorOptional(c.dishes, 'd15')
+            && validConveyorOptional(c.dishes, 'd16')
+            && validConveyorOptional(c.dishes, 'd17')
+            && validConveyorOptional(c.dishes, 'd18')
+            && validConveyorOptional(c.dishes, 'd19')
+            && validConveyorOptional(c.dishes, 'd20');
+        }
         allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beo'])
-            || validBeo(request.resource.data.beo));
+            || validBeo(request.resource.data.beo))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['conveyor'])
+            || (isMain() && validConveyorConfig(request.resource.data.conveyor)));
         allow delete: if isRoot() && audited('halls~' + hallId + '~events~' + eventId, 'event.delete');
+
+        // V22.8: Immutable count receipts; undo is a separate, one-time record.
+        match /conveyorReceipts/{receiptId} {
+          function receiptPath(id) {
+            return /databases/$(database)/documents/halls/$(hallId)/events/$(eventId)/conveyorReceipts/$(id);
+          }
+          function dishConfig() {
+            return get(eventPath()).data.get('conveyor', {}).get('dishes', {});
+          }
+          function receiptActor(d) {
+            return signedIn() && d.actorEmail == email()
+              && d.actorUid == request.auth.uid && d.at == request.time;
+          }
+          function validCount(d) {
+            return d.keys().hasOnly(['action','dishId','kitchen','diet','side','kind','units',
+                'capacity','actorEmail','actorUid','at'])
+              && d.keys().hasAll(['action','dishId','kitchen','diet','side','kind','units',
+                'capacity','actorEmail','actorUid','at'])
+              && d.action == 'count' && receiptActor(d)
+              && d.dishId is string && d.kitchen in ['F2','F3']
+              && d.side in ['send','receive'] && d.diet in ['m','c','all']
+              && d.kind in ['tray','partial']
+              && d.capacity is int && d.units is int && d.units > 0
+              && ((d.dishId == 'share' && d.diet == 'all'
+                    && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
+                || (d.dishId.matches('^d([1-9]|1[0-9]|20)$')
+                  && d.dishId in dishConfig() && d.diet in ['m','c']
+                  && dishConfig()[d.dishId] is map
+                  && dishConfig()[d.dishId].capacity is int
+                  && dishConfig()[d.dishId].capacity in [4,5,6,7,8,9,10,11]
+                  && d.capacity == dishConfig()[d.dishId].capacity
+                  && ((d.kind == 'tray' && d.units == d.capacity)
+                    || (d.kind == 'partial' && d.units < d.capacity))));
+          }
+          function validUndo(d) {
+            return d.keys().hasOnly(['action','originalId','actorUid','actorEmail','at'])
+              && d.keys().hasAll(['action','originalId','actorUid','actorEmail','at'])
+              && d.action == 'undo' && receiptActor(d)
+              && d.originalId is string && d.originalId.matches('^[A-Za-z0-9]{20}$')
+              && receiptId == 'undo_' + d.originalId
+              && exists(receiptPath(d.originalId))
+              && get(receiptPath(d.originalId)).data.action == 'count'
+              && (get(receiptPath(d.originalId)).data.actorUid == request.auth.uid || isMain());
+          }
+          allow get, list: if canHall(hallId) && exists(eventPath());
+          allow create: if canOperateHall(hallId) && exists(eventPath())
+            && (validCount(request.resource.data) || validUndo(request.resource.data));
+          allow update, delete: if false;
+        }
 
         // Only the currently published BEO revision is readable.
         match /beoChunks/{partId} {

@@ -1,4 +1,4 @@
-/* WP SMART F&B V22.7 — Developer testing console.
+/* WP SMART F&B V22.8 — Developer testing console.
    Test-only data and events stay in this browser session; never modify production Firestore. */
 (function(){
 'use strict';
@@ -95,11 +95,22 @@ async function refreshUpdates(){
 function initialize(api){
  context=api;renderContext();renderRole();renderEvents();renderLogs();
  const form=$('devUpdateForm');if(form)form.hidden=!api.owner;
+ const prefill=$('devPrefillV228');if(prefill)prefill.hidden=!api.owner;
  refreshHealth();refreshUpdates();
  if($('devConsoleBound'))return;
  const marker=document.createElement('span');marker.id='devConsoleBound';marker.hidden=true;$('vDeveloper').append(marker);
  $('devHealthRefresh').onclick=refreshHealth;
  $('devUpdateRefresh').onclick=refreshUpdates;
+ if(prefill)prefill.onclick=()=>{
+  if(!context?.owner)return;
+  $('devUpdateTitle').value='V22.8 · Kitchen & Conveyor Smart Control';
+  $('devUpdateVersion').value='V22.8';
+  $('devUpdateBranch').value='feature/v22.8-full-conveyor';
+  $('devUpdateCommit').value='';
+  $('devUpdateSummary').value='Tab Bếp & Băng chuyền; F2/F3 từ Đếm khách; mâm Share/Portion 4–11; phần lẻ; đếm cảm ứng; Firestore realtime; hai nguồn đếm bếp xuất/F&B nhận; bản ghi bất biến, hoàn tác; Firestore Rules V22.8 yêu cầu quản trị viên xuất bản.';
+  $('devUpdateTitle').focus();
+  txt('devUpdateStatus','Đã nạp đề xuất. Bấm Đăng cập nhật để ghi Firestore và phê duyệt; chưa tự triển khai Rules.');
+ };
  $('devUpdateForm').onsubmit=async e=>{
   e.preventDefault();if(!context?.owner)return;
   const data={title:$('devUpdateTitle').value.trim(),version:$('devUpdateVersion').value.trim(),branch:$('devUpdateBranch').value.trim(),commitSha:$('devUpdateCommit').value.trim(),summary:$('devUpdateSummary').value.trim()};

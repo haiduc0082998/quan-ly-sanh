@@ -159,7 +159,7 @@ function readRoute() {
   if (p[0] === 'lich-su') return { page: 'audit', hid: null, eid: null };
   if (p[0] === 'developer') return { page: 'developer', hid: null, eid: null };
   if (p[0] === 'phan-quyen') return { page: 'users', hid: null, eid: null };
-  if (p[0] === 'sanh' && p[1]) return { page: p[2] === 'tiec' && p[3] ? 'event' : 'hall', hid: p[1], eid: p[3] || null, checklist: p[4] === 'checklist' };
+  if (p[0] === 'sanh' && p[1]) return { page: p[2] === 'tiec' && p[3] ? 'event' : 'hall', hid: p[1], eid: p[3] || null, checklist: p[4] === 'checklist', conveyor: p[4] === 'conveyor' };
   return { page: 'home', hid: null, eid: null };
 }
 addEventListener('hashchange', go);
@@ -174,7 +174,7 @@ function go() {
     if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V22.7 · Developer Control Center',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V22.8 · Kitchen & Conveyor Smart Control',
       updates:{
         async list(){if(!canDeveloper())throw Error('Không có quyền Developer.');const q=await getDocs(query(collection(db,'developerUpdates'),orderBy('createdAt','desc'),limit(50)));return q.docs.map(x=>({id:x.id,...x.data()}));},
         async create(item){if(!isOwner()||!ownerDev)throw Error('Chỉ Chủ sở hữu – Developer được đăng cập nhật.');
@@ -669,6 +669,68 @@ window.clAccessAllowed = () => !!(me && auth.currentUser && openEvent.eid && hal
 // metadata and its chunks are committed atomically; no public download URL.
 window.beoCanRead=window.clAccessAllowed;
 window.beoCanEdit=()=>window.beoCanRead()&&!isDeveloperViewer();
+
+/* V22.8 — Append-only conveyor receipts.
+   Each tap is a separate Firestore document; concurrent devices never overwrite counts.
+   An undo writes a deterministic 'undo_<receiptId>' document and preserves the original. */
+const conveyorCollection=()=>collection(db,'halls',openEvent.hid,'events',openEvent.eid,'conveyorReceipts');
+const conveyorSession=()=>openEvent.hid+'/'+openEvent.eid;
+window.wpConveyorAPI={
+ canRead:()=>window.clAccessAllowed(),
+ canTap:()=>window.clAccessAllowed()&&!isDeveloperViewer(),
+ canConfigure:()=>window.clAccessAllowed()&&!isDeveloperViewer()&&isMain(),
+ eventKey:()=>openEvent.eid?conveyorSession():'',
+ eventData:()=>openEvent.data,
+ watch:(onData,onError)=>{
+   if(!window.clAccessAllowed())throw Error('Bạn không có quyền xem băng chuyền.');
+   const current=conveyorSession();
+   return onSnapshot(conveyorCollection(),{includeMetadataChanges:true},snap=>{
+     if(conveyorSession()!==current)return;
+     onData(snap.docs.map(x=>({id:x.id,...x.data()})),snap.metadata);
+   },onError);
+ },
+ tap:(input)=>{
+   if(!window.wpConveyorAPI.canTap()||!navigator.onLine)throw Error('Cần có quyền và kết nối mạng.');
+   if(!openEvent.data)throw Error('Chưa tải dữ liệu tiệc.');
+   const validId=input.dishId==='share'||/^d(?:[1-9]|1[0-9]|20)$/.test(input.dishId);
+   const valid=validId&&['F2','F3'].includes(input.kitchen)&&['send','receive'].includes(input.side)
+     &&['m','c','all'].includes(input.diet)&&['tray','partial'].includes(input.kind)
+     &&Number.isInteger(input.units)&&Number.isInteger(input.capacity);
+   if(!valid)throw Error('Dữ liệu đếm mâm không hợp lệ.');
+   const current=conveyorSession(),uid=auth.currentUser.uid,ref=doc(conveyorCollection());
+   const done=setDoc(ref,{
+     action:'count',...input,
+     actorEmail:actorNow().actorEmail,actorUid:uid,at:serverTimestamp()
+   }).then(()=>{if(conveyorSession()!==current)throw Error('Tiệc đã thay đổi trong lúc gửi.');});
+   return {id:ref.id,done};
+ },
+ undo:async originalId=>{
+   if(!window.wpConveyorAPI.canTap()||!navigator.onLine)throw Error('Cần có quyền và kết nối mạng.');
+   if(!/^[A-Za-z0-9]{20}$/.test(originalId))throw Error('Mã lượt đếm không hợp lệ.');
+   const current=conveyorSession(),uid=auth.currentUser.uid,col=conveyorCollection();
+   const original=await getDocFromServer(doc(col,originalId));
+   if(!original.exists()||original.data().action!=='count')throw Error('Không tìm thấy lượt đếm.');
+   if(original.data().actorUid!==uid&&!isMain())throw Error('Chỉ được hoàn tác lượt đếm của mình.');
+   if(conveyorSession()!==current)throw Error('Tiệc đã thay đổi.');
+   await setDoc(doc(col,'undo_'+originalId),{
+     action:'undo',originalId,actorUid:uid,actorEmail:actorNow().actorEmail,at:serverTimestamp()
+   });
+ },
+ configure:async data=>{
+   if(!window.wpConveyorAPI.canConfigure()||!navigator.onLine)throw Error('Chỉ quản lý có quyền được lưu cấu hình.');
+   const ds=data?.dishes;
+   if(!ds||typeof ds!=='object'||Object.keys(ds).length<1||Object.keys(ds).length>20)
+     throw Error('Danh sách món phải có 1–20 món.');
+   for(const [id,d] of Object.entries(ds)){
+     if(!/^d(?:[1-9]|1[0-9]|20)$/.test(id)||typeof d?.name!=='string'||!d.name.trim()||d.name.length>70
+       ||!Number.isInteger(d.capacity)||d.capacity<4||d.capacity>11)throw Error('Tên hoặc số phần/mâm không hợp lệ.');
+   }
+   const current=conveyorSession();
+   await commitUpdate(eventRef(openEvent.hid,openEvent.eid),{conveyor:{dishes:ds},...stamp()},'event.update',eventLabel()+' · Cấu hình băng chuyền');
+   if(conveyorSession()!==current)throw Error('Tiệc đã thay đổi.');
+ }
+};
+
 const beoPartRef=(ref,i)=>doc(ref,'beoChunks','p'+i);
 const validBeoCount=m=>beoValidMeta(m)?m.chunks:0;
 window.beoSave=async ({meta,chunks},expectedRev)=>{
@@ -738,6 +800,7 @@ function closeEvent() {
   openEvent.stop?.();
   Object.assign(openEvent, { hid: null, eid: null, stop: null, data: null, plan: undefined });
   guestCancelInit();
+  window.wpConveyorClose?.();
   window.clReset?.();
   checkReset();
   afterReset();
@@ -748,7 +811,7 @@ function closeEvent() {
 }
 function startEvent() {
   const { hid, eid } = route;
-  if (openEvent.eid === eid) return show('vEvent');
+  if (openEvent.eid === eid) { if(route.conveyor)tab('conveyor');return show('vEvent'); }
   Object.assign(openEvent, { hid, eid, data: null, plan: undefined });
   show('vLoading');
   openEvent.stop = onSnapshot(eventRef(hid, eid), { includeMetadataChanges: true }, (s) => {
@@ -770,6 +833,7 @@ function applyEvent(s) {
   const first = !openEvent.data;
   const d = s.data({ serverTimestamps: 'estimate' });
   openEvent.data = d;
+  window.wpConveyorApplyEvent?.(d);
   sync.pending = s.metadata.hasPendingWrites;
   if (first) {
     $('venue').value = halls.get(openEvent.hid)?.name || '';
@@ -778,7 +842,7 @@ function applyEvent(s) {
     checkReset();
     afterReset();
     beoReset();
-    tab(route.checklist ? 'checklist' : false);
+    tab(route.conveyor ? 'conveyor' : route.checklist ? 'checklist' : false);
   }
   for (const k of FIELDS) {
     if (!first && dirty.has('f.' + k)) continue;
@@ -1040,6 +1104,7 @@ const auditField = p => {
   if(p.startsWith('guest.k.'))return 'Bếp dãy '+(+p.split('.')[2]+1);
   if(p.startsWith('checklist.custom.'))return 'Thêm hạng mục checklist · '+p.split('.')[2];
   if(p==='beo')return 'BEO · Tải lên / thay PDF';
+  if(p==='conveyor')return 'Bếp & Băng chuyền · Cấu hình món';
   if(p.startsWith('afterWork.'))return 'Sau tiệc · '+(AFTER_TASKS.find(t=>t.id===p.split('.')[1])?.title||p.split('.')[1]);
   if(p.startsWith('checklist.tasks.'))return 'Checklist · '+(typeof CHECK_TASKS!=='undefined' ? (CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.text||CHECK_TASKS.find(t=>t.id===p.split('.')[2])?.label||p.split('.')[2]) : p.split('.')[2]);
   if(p.startsWith('checklist.people.'))return 'Nhân sự checklist';
