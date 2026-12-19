@@ -94,7 +94,7 @@ function renderCards(){
   card.append(node('h3','',dish.name),node('small','',m==='share'?'1 bàn / mâm':dish.capacity+' phần / mâm · '+(d==='m'?'Khách mặn':'Khách chay')));
   card.append(node('p','con-need','Cần: '+Math.floor(target/dish.capacity)+' mâm nguyên'+(target%dish.capacity?' + '+target%dish.capacity+' phần lẻ':'')));
   const big=node('button','con-touch', '+1 MÂM');
-  big.type='button';big.disabled=!can||missing;
+  big.type='button';big.disabled=!can||missing||mixed;
   if(!missing&&own.units>=target)big.classList.add(own.units===target?'con-enough':'con-over');
   const count=node('strong','',own.trays+' mâm đã ghi nhận');
   const line=node('span','',own.units+'/'+target+(m==='share'?' bàn':' phần'));
@@ -106,7 +106,7 @@ function renderCards(){
    const select=node('select');select.setAttribute('aria-label','Số phần lẻ cho '+dish.name);
    for(let p=1;p<dish.capacity;p++){const o=node('option','',p+' phần lẻ');o.value=String(p);select.append(o);}
    const btn=node('button','secondary','+ Ghi nhận lẻ');
-   btn.type='button';btn.disabled=!can||missing;
+   btn.type='button';btn.disabled=!can||missing||mixed;
    btn.onclick=()=>tap(dish.id,dish.capacity,'partial',Number(select.value));
    row.append(select,btn);card.append(row);
   }
@@ -116,7 +116,7 @@ function renderCards(){
   const difference=sent.units-received.units;
   const check=node('p','con-check','Bếp xuất: '+sent.units+' · F&B nhận: '+received.units+' · Chênh lệch: '+difference);
   if(difference!==0)check.classList.add('con-diff');card.append(check);
-  if(mixed)card.append(node('p','con-diff','Có lượt đếm ở chế độ khu vực khác. Sổ Full sảnh và F2/F3 độc lập; không cộng chung.'));
+  if(mixed)card.append(node('p','con-diff','Đã có lượt ghi ở chế độ khu vực khác cho món này. Khóa ghi thêm để tránh đếm trùng. Quản lý cần đối chiếu và hoàn tác các lượt ghi trước khi chuyển chế độ.'));
   root.append(card);
  }
  const undo=el('conUndo');if(undo){
@@ -180,11 +180,14 @@ async function tap(id,capacity,kind,units){
  if(api()?.canTap?.()!==true||totals().missing)return status('Bạn không có quyền hoặc chưa có dữ liệu Đếm khách.',true);
  if(!navigator.onLine)return status('Mất kết nối mạng. Chưa ghi nhận mâm.',true);
  if(mode()==='portion'&&!eventData?.conveyor?.dishes)return status('Quản lý cần lưu cấu hình món trước khi bắt đầu.',true);
- const touchKey=[context,kitchen(),side(),diet(),id,kind].join(':');
+ const currentArea=kitchen(),currentDiet=diet(),otherAreas=currentArea==='ALL'?['F2','F3']:['ALL'];
+ if(activeReceipts().some(r=>r.dishId===id&&r.diet===currentDiet&&otherAreas.includes(r.kitchen)))
+  return status('Đã có lượt ghi ở chế độ khu vực khác cho món này. Không thể ghi trùng Full sảnh và F2/F3.',true);
+ const touchKey=[context,currentArea,side(),currentDiet,id,kind].join(':');
  const now=Date.now();if(now-(lastTouch.get(touchKey)||0)<280)return status('Đã bỏ qua lần chạm quá nhanh để tránh đếm trùng.');
  lastTouch.set(touchKey,now);
  try{navigator.vibrate?.(35);}catch(_){}
- const key=context,payload={dishId:id,kitchen:kitchen(),diet:diet(),side:side(),kind,units,capacity};
+ const key=context,payload={dishId:id,kitchen:currentArea,diet:currentDiet,side:side(),kind,units,capacity};
  pendingCount++;render();
  try{
   const {id:receiptId,done}=api().tap(payload);
