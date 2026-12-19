@@ -94,7 +94,9 @@ test('event list shortcut opens checklist for the selected event, normal links k
  ctx.location={hash:'#/sanh/felix/tiec/event1/checklist'};
  assert.equal(run('readRoute().checklist'),true);
  assert.equal(run('readRoute().eid'),'event1');
- const open=app.match(/tab\(route\.checklist[^;]+;/)[0];
+ const routeCall=app.match(/tab\(route\.conveyor\s*\?\s*'conveyor'\s*:\s*route\.checklist[^;]+;/);
+ assert.ok(routeCall,'Event routing must preserve conveyor and checklist selection');
+ const open=routeCall[0];
  run('let route=readRoute();'+open);
  assert.equal(el('checklistTab').hidden,false);
  ctx.location.hash='#/sanh/felix/tiec/event1';
