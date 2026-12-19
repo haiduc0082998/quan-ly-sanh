@@ -81,8 +81,9 @@ function renderCards(){
  const root=el('conCards');if(!root)return;
  const t=totals(),m=mode(),k=kitchen(),s=side(),d=diet();
  root.replaceChildren();
- const options=m==='share'?[{id:'share',name:'Share · 1 bàn = 1 mâm',capacity:1}]:dishes();
- const can=api()?.canTap?.()===true && (m==='share'||!!eventData?.conveyor?.dishes);
+ const options=m==='share'?dishes().map(d=>({...d,capacity:1})):dishes();
+ if(m==='share'&&activeReceipts().some(r=>r.dishId==='share'))root.append(node('p','con-diff','Có lượt Share chung từ phiên bản cũ. Xem lịch sử để đối chiếu; không tự gán vào từng món.'));
+ const can=api()?.canTap?.()===true && !!eventData?.conveyor?.dishes;
  if(!options.length){root.append(node('p','hint','Chưa có món nào. Quản lý cần lưu cấu hình món.'));return;}
  for(const dish of options){
   const target=t.sum[k][m==='share'?'share':d];
@@ -156,6 +157,7 @@ function renderConfig(){
   for(let value=4;value<=11;value++){const o=node('option','',value+' phần');o.value=String(value);c.e.append(o);}
   c.e.value=String(dish.capacity);
   const used=receipts.some(x=>x.action==='count'&&x.dishId===dish.id);
+  c.outer.hidden=mode()==='share';
   c.e.disabled=used;
   c.e.onchange=()=>dish.capacity=Number(c.e.value);
   const del=node('button','secondary','Xóa');
@@ -174,12 +176,12 @@ function render(){
   snapshotCache?'Đang hiển thị cache — chưa xác nhận kết nối Firebase':
   (pendingCount||snapshotPending)?'Đang đồng bộ Firebase…':'Firestore · Đã đồng bộ';
  const info=el('conConfigInfo');if(info)info.textContent=eventData?.conveyor?.dishes?
-  'Đã lưu cấu hình món trên Firebase.':'Chưa lưu cấu hình món: quản lý phải chọn "Lưu cấu hình" trước khi đếm Portion.';
+  'Đã lưu cấu hình món trên Firebase.':'Chưa lưu cấu hình món: quản lý phải chọn "Lưu cấu hình" trước khi đếm Share hoặc Portion.';
 }
 async function tap(id,capacity,kind,units){
  if(api()?.canTap?.()!==true||totals().missing)return status('Bạn không có quyền hoặc chưa có dữ liệu Đếm khách.',true);
  if(!navigator.onLine)return status('Mất kết nối mạng. Chưa ghi nhận mâm.',true);
- if(mode()==='portion'&&!eventData?.conveyor?.dishes)return status('Quản lý cần lưu cấu hình món trước khi bắt đầu.',true);
+ if(!eventData?.conveyor?.dishes)return status('Quản lý cần lưu cấu hình món trước khi bắt đầu.',true);
  const currentArea=kitchen(),currentDiet=diet(),otherAreas=currentArea==='ALL'?['F2','F3']:['ALL'];
  if(activeReceipts().some(r=>r.dishId===id&&r.diet===currentDiet&&otherAreas.includes(r.kitchen)))
   return status('Đã có lượt ghi ở chế độ khu vực khác cho món này. Không thể ghi trùng Full sảnh và F2/F3.',true);
@@ -219,6 +221,7 @@ async function save(){
  if(!Object.keys(out).length)return status('Phải có ít nhất một món.',true);
  for(const old of receipts.filter(r=>r.action==='count'&&!receipts.some(x=>x.action==='undo'&&x.originalId===r.id))){
   if(old.dishId==='share')continue;
+  if(old.diet==='all'){if(!out[old.dishId])return status('Không thể xóa món Share đã đếm.',true);continue;}
   if(!out[old.dishId]||out[old.dishId].capacity!==old.capacity)
    return status('Không thể xóa/đổi khẩu phần món đã đếm. Chỉ sửa tên hoặc thêm món.',true);
  }
@@ -228,7 +231,7 @@ async function save(){
  finally{btn.disabled=false;render();}
 }
 function bind(){
- for(const id of ['conKitchen','conMode','conDiet','conSide'])el(id).onchange=()=>{lastId='';lastPromise=null;render();};
+ for(const id of ['conKitchen','conMode','conDiet','conSide'])el(id).onchange=()=>{lastId='';lastPromise=null;if(editing)renderConfig();render();};
  el('conEdit').onclick=()=>{editing=!editing;draft=dishes().map(x=>({...x}));renderConfig();if(editing)el('conConfig')?.scrollIntoView?.({block:'nearest'});};
  el('conAddDish').onclick=()=>{
   const used=new Set(draft.map(d=>d.id));
