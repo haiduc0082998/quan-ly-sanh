@@ -267,7 +267,115 @@ service cloud.firestore {
               && d.capacity is int && d.units is int && d.units > 0
               && ((d.dishId == 'share' && d.diet == 'all'
                     && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
-                || (d.dishId.matches('^d([1-9]|1[0-9]|20)$')
+                || (d.dishId.matches('^d([1-9]|1[0-9]|20)
+                  && d.dishId in dishConfig() && d.diet in ['m','c']
+                  && dishConfig()[d.dishId] is map
+                  && dishConfig()[d.dishId].capacity is int
+                  && dishConfig()[d.dishId].capacity in [4,5,6,7,8,9,10,11]
+                  && d.capacity == dishConfig()[d.dishId].capacity
+                  && ((d.kind == 'tray' && d.units == d.capacity)
+                    || (d.kind == 'partial' && d.units < d.capacity))));
+          }
+          function validUndo(d) {
+            return d.keys().hasOnly(['action','originalId','actorUid','actorEmail','at'])
+              && d.keys().hasAll(['action','originalId','actorUid','actorEmail','at'])
+              && d.action == 'undo' && receiptActor(d)
+              && d.originalId is string && d.originalId.matches('^[A-Za-z0-9]{20}$')
+              && receiptId == 'undo_' + d.originalId
+              && exists(receiptPath(d.originalId))
+              && get(receiptPath(d.originalId)).data.action == 'count'
+              && (get(receiptPath(d.originalId)).data.actorUid == request.auth.uid || isMain());
+          }
+          allow get, list: if canHall(hallId) && exists(eventPath());
+          allow create: if canOperateHall(hallId) && exists(eventPath())
+            && (validCount(request.resource.data) || validUndo(request.resource.data));
+          allow update, delete: if false;
+        }
+
+        // Only the currently published BEO revision is readable.
+        match /beoChunks/{partId} {
+          function activePart(d) {
+            let m = get(eventPath()).data.beo;
+            return d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks;
+          }
+          function validPart(d) {
+            let m = getAfter(eventPath()).data.beo;
+            return validBeo(m) && d.keys().hasOnly(['rev','index','bytes'])
+              && d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks
+              && partId == 'p' + string(d.index)
+              && d.bytes is bytes && d.bytes.size() ==
+                (d.index == m.chunks - 1 ? m.size - d.index * 786432 : 786432);
+          }
+          function removingOldTail() {
+            let m = getAfter(eventPath()).data.beo;
+            return validBeo(m) && resource.data.index >= m.chunks;
+          }
+          allow get: if canHall(hallId) && exists(eventPath()) && activePart(resource.data);
+          allow list: if false;
+          allow create, update: if canOperateHall(hallId) && validPart(request.resource.data);
+          allow delete: if (isRoot() && !existsAfter(eventPath()) && audited(eventKey(), 'event.delete'))
+            || (canOperateHall(hallId) && existsAfter(eventPath()) && removingOldTail());
+        }
+      }
+    }
+  }
+}
+) && d.dishId in dishConfig()
+                    && d.diet == 'all' && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
+                || (d.dishId.matches('^d([1-9]|1[0-9]|20)
+                  && d.dishId in dishConfig() && d.diet in ['m','c']
+                  && dishConfig()[d.dishId] is map
+                  && dishConfig()[d.dishId].capacity is int
+                  && dishConfig()[d.dishId].capacity in [4,5,6,7,8,9,10,11]
+                  && d.capacity == dishConfig()[d.dishId].capacity
+                  && ((d.kind == 'tray' && d.units == d.capacity)
+                    || (d.kind == 'partial' && d.units < d.capacity))));
+          }
+          function validUndo(d) {
+            return d.keys().hasOnly(['action','originalId','actorUid','actorEmail','at'])
+              && d.keys().hasAll(['action','originalId','actorUid','actorEmail','at'])
+              && d.action == 'undo' && receiptActor(d)
+              && d.originalId is string && d.originalId.matches('^[A-Za-z0-9]{20}$')
+              && receiptId == 'undo_' + d.originalId
+              && exists(receiptPath(d.originalId))
+              && get(receiptPath(d.originalId)).data.action == 'count'
+              && (get(receiptPath(d.originalId)).data.actorUid == request.auth.uid || isMain());
+          }
+          allow get, list: if canHall(hallId) && exists(eventPath());
+          allow create: if canOperateHall(hallId) && exists(eventPath())
+            && (validCount(request.resource.data) || validUndo(request.resource.data));
+          allow update, delete: if false;
+        }
+
+        // Only the currently published BEO revision is readable.
+        match /beoChunks/{partId} {
+          function activePart(d) {
+            let m = get(eventPath()).data.beo;
+            return d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks;
+          }
+          function validPart(d) {
+            let m = getAfter(eventPath()).data.beo;
+            return validBeo(m) && d.keys().hasOnly(['rev','index','bytes'])
+              && d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks
+              && partId == 'p' + string(d.index)
+              && d.bytes is bytes && d.bytes.size() ==
+                (d.index == m.chunks - 1 ? m.size - d.index * 786432 : 786432);
+          }
+          function removingOldTail() {
+            let m = getAfter(eventPath()).data.beo;
+            return validBeo(m) && resource.data.index >= m.chunks;
+          }
+          allow get: if canHall(hallId) && exists(eventPath()) && activePart(resource.data);
+          allow list: if false;
+          allow create, update: if canOperateHall(hallId) && validPart(request.resource.data);
+          allow delete: if (isRoot() && !existsAfter(eventPath()) && audited(eventKey(), 'event.delete'))
+            || (canOperateHall(hallId) && existsAfter(eventPath()) && removingOldTail());
+        }
+      }
+    }
+  }
+}
+)
                   && d.dishId in dishConfig() && d.diet in ['m','c']
                   && dishConfig()[d.dishId] is map
                   && dishConfig()[d.dishId].capacity is int
