@@ -693,7 +693,7 @@ window.wpConveyorAPI={
    if(!window.wpConveyorAPI.canTap()||!navigator.onLine)throw Error('Cần có quyền và kết nối mạng.');
    if(!openEvent.data)throw Error('Chưa tải dữ liệu tiệc.');
    const validId=input.dishId==='share'||/^d(?:[1-9]|1[0-9]|20)$/.test(input.dishId);
-   const valid=validId&&['F2','F3'].includes(input.kitchen)&&['send','receive'].includes(input.side)
+   const valid=validId&&['F2','F3','ALL'].includes(input.kitchen)&&['send','receive'].includes(input.side)
      &&['m','c','all'].includes(input.diet)&&['tray','partial'].includes(input.kind)
      &&Number.isInteger(input.units)&&Number.isInteger(input.capacity);
    if(!valid)throw Error('Dữ liệu đếm mâm không hợp lệ.');
