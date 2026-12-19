@@ -83,3 +83,12 @@ test('No guest data yields a clearly unknown target',()=>{
   assert.equal(summary.missing,true);
   assert.equal(summary.sum.F2.share,0);
 });
+test('Full hall totals and neutral defaults preserve existing configurations',()=>{
+ const w=createHarness({guest:guestFixture()});
+ assert.equal(w.wpConveyorMath.totals().sum.ALL.m,370);
+ assert.equal(w.wpConveyorMath.totals().sum.ALL.share,39);
+ assert.equal(w.wpConveyorMath.dishes().length,7);
+ assert.equal(w.wpConveyorMath.dishes()[0].name,'Món 1');
+ const saved=createHarness({conveyor:{dishes:{d1:{name:'Menu riêng',capacity:10}}}});
+ assert.equal(saved.wpConveyorMath.dishes()[0].name,'Menu riêng');
+});
