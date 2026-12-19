@@ -1395,3 +1395,11 @@ button.con-touch:disabled{opacity:.55;cursor:not-allowed}
  button.con-touch{min-height:135px}
 }
 @media print{#conveyorTab{display:none!important}}
+
+/* V22.8 append-only tally history for kitchen double-check */
+.con-history{margin-top:16px;padding:10px 12px;border:1px solid #c5d6e3;border-radius:9px;background:#f9fcfe}
+.con-history summary{font-weight:700;color:#17364d;cursor:pointer}
+#conHistory{display:grid;gap:6px;margin-top:10px;max-height:360px;overflow:auto}
+.con-receipt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 10px;background:#fff;border:1px solid #e0eaf1;border-radius:7px;font-size:13px}
+.con-receipt strong{color:#17415b}
+.con-receipt small{margin-left:auto;color:#64748b}
