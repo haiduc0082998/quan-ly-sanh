@@ -92,3 +92,11 @@ test('Full hall totals and neutral defaults preserve existing configurations',()
  const saved=createHarness({conveyor:{dishes:{d1:{name:'Menu riêng',capacity:10}}}});
  assert.equal(saved.wpConveyorMath.dishes()[0].name,'Menu riêng');
 });
+
+test('Share eligibility ignores setup capacity and excludes five guests',()=>{
+ const g={n:[5],k:{0:'F2'},t:{}};
+ [5,6,9,10,11].forEach((m,i)=>g.t['0_'+i]={m,c:0});
+ const w=createHarness({guest:g});
+ assert.equal(w.wpConveyorMath.totals().sum.ALL.share,4);
+ assert.equal(w.wpConveyorMath.dishes().length,7);
+});
