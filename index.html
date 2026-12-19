@@ -181,24 +181,25 @@
       </div>
     </section>
     <section id="conveyorTab" class="panel con-panel" hidden>
-      <div class="con-heading"><div><h2>Bếp &amp; Băng chuyền · V22.8</h2><p class="hint">Đếm mâm cảm ứng theo tiệc · So sánh Bếp xuất và F&amp;B nhận · Firestore realtime</p></div><button type="button" id="conFullscreen" class="secondary">Toàn màn hình</button></div>
+      <div class="con-heading"><div><h2>Bếp &amp; Băng chuyền · V22.9</h2><p class="hint">Đếm mâm cảm ứng theo tiệc · So sánh Bếp xuất và F&amp;B nhận · Firestore realtime</p></div><button type="button" id="conFullscreen" class="secondary">Toàn màn hình</button></div>
       <p id="conGuestWarning" class="notice" hidden></p>
       <div id="conStats" class="con-stats" aria-live="polite"></div>
       <div class="con-toolbar">
         <label>Hình thức<select id="conMode"><option value="portion">Portion</option><option value="share">Share</option></select></label>
-        <label>Bếp<select id="conKitchen"><option value="F2">F2</option><option value="F3">F3</option></select></label>
+        <label>Bếp<select id="conKitchen"><option value="F2">F2</option><option value="F3">F3</option><option value="ALL">Full sảnh</option></select></label>
         <label>Vị trí thao tác<select id="conSide"><option value="receive">F&amp;B nhận</option><option value="send">Bếp xuất</option></select></label>
         <label>Loại khách<select id="conDiet"><option value="m">Mặn</option><option value="c">Chay</option></select></label>
       </div>
-      <div class="con-actions"><span id="conConnection" role="status">Đang kết nối…</span><button type="button" class="secondary" id="conUndo">↶ Hoàn tác lần chạm cuối</button><button type="button" class="secondary" id="conEdit" hidden>Quản lý món / khẩu phần</button></div>
+      <div class="con-actions"><span id="conConnection" role="status">Đang kết nối…</span><button type="button" class="secondary" id="conUndo">↶ Hoàn tác lần chạm cuối</button><button type="button" class="secondary" id="conEdit" hidden>+ Thiết lập menu</button></div>
       <p id="conConfigInfo" class="hint"></p><p id="conStatus" role="status" aria-live="polite"></p>
-      <div id="conCards" class="con-cards"></div>
-      <details class="con-history"><summary>Lịch sử ghi nhận mâm · Bếp / F&amp;B</summary><div id="conHistory" aria-live="polite"></div></details>
       <div id="conConfig" class="con-config" hidden>
         <h3>Cấu hình món theo tiệc</h3><p class="hint">Chỉ quản lý chính hoặc chủ sở hữu chỉnh sửa. Khẩu phần 4–11; không thể đổi quy cách món đã đếm.</p>
         <div id="conSettings"></div>
         <div class="con-actions"><button type="button" class="secondary" id="conAddDish">+ Thêm món</button><button type="button" id="conSave">Lưu cấu hình lên Firebase</button></div>
       </div>
+      <div id="conCards" class="con-cards"></div>
+      <details class="con-history"><summary>Lịch sử ghi nhận mâm · Bếp / F&amp;B</summary><div id="conHistory" aria-live="polite"></div></details>
+
     </section>
     <section id="beoTab" class="panel beo-panel" hidden>
       <div class="beo-head"><div><h2>BEO</h2><p class="hint">Banquet Event Order · Tệp PDF của tiệc này</p></div>
@@ -254,11 +255,11 @@
 <script src="JS/checklist.js?v=22.7"></script>
 <script src="JS/after-work.js?v=22.7"></script>
 <script src="JS/beo.js?v=22.8"></script>
-<script src="JS/conveyor.js?v=22.8"></script>
+<script src="JS/conveyor.js?v=22.9"></script>
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=22.8"></script>
+<script type="module" src="JS/app.js?v=22.9"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V22.8 · KITCHEN & CONVEYOR";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
