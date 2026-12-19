@@ -127,6 +127,24 @@ function renderCards(){
   undo.disabled=!can||!valid;
  }
 }
+function renderHistory(){
+ const root=el('conHistory');if(!root)return;root.replaceChildren();
+ if(!receipts.length){root.append(node('p','hint','Chưa có lượt ghi nhận nào.'));return;}
+ const byId=new Map(receipts.map(x=>[x.id,x]));
+ const rows=[...receipts].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0)).slice(0,30);
+ for(const r of rows){
+  const undo=r.action==='undo',original=undo?byId.get(r.originalId):r;
+  if(!original)continue;
+  const dish=original.dishId==='share'?'Share':dishes().find(x=>x.id===original.dishId)?.name||original.dishId;
+  const stamp=r.at?.toDate?.();
+  const time=stamp?stamp.toLocaleString('vi-VN'):'Đang đồng bộ';
+  const row=node('div','con-receipt');
+  row.append(node('strong','',undo?'↶ Hoàn tác · '+dish:'+1 lượt · '+dish));
+  row.append(node('span','',original.kitchen+' · '+(names[original.side]||original.side)+' · '+(original.kind==='tray'?'Mâm nguyên':'Phần lẻ')+' · '+original.units+' phần/bàn'));
+  row.append(node('small','',time+' · '+(r.actorEmail||'Chưa có tài khoản')));
+  root.append(row);
+ }
+}
 function renderConfig(){
  const area=el('conConfig');if(!area)return;
  const allowed=api()?.canConfigure?.()===true;
@@ -150,7 +168,7 @@ function renderConfig(){
 }
 function render(){
  const tab=el('conveyorTab');if(!tab||tab.hidden)return;
- renderStats();renderCards();
+ renderStats();renderCards();renderHistory();
  const dietField=el('conDiet')?.closest('label');if(dietField)dietField.hidden=mode()==='share';
  // Do not rebuild form controls while the kitchen manager is typing.
  if(!editing||!el('conSettings')?.children.length||!api()?.canConfigure?.())renderConfig();
