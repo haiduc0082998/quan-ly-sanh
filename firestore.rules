@@ -209,111 +209,48 @@ service cloud.firestore {
         allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beo'])
             || validBeo(request.resource.data.beo))
-          // Conveyor configuration belongs to an admin/owner; ordinary hall staff
-          // can record trays but cannot rewrite the dish definitions.
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['conveyor'])
             || (isMain() && validConveyorConfig(request.resource.data.conveyor)));
         allow delete: if isRoot() && audited('halls~' + hallId + '~events~' + eventId, 'event.delete');
 
-
-        // V22.8 — immutable per-tap receipts. The original count is never edited,
-        // and an undo exists at a unique deterministic document ID.
+        // V22.8: Immutable count receipts; undo is a separate, one-time record.
         match /conveyorReceipts/{receiptId} {
-          function dishConfig() {
-            return get(eventPath()).data.get('conveyor', {}).get('dishes', {});
-          }
           function receiptPath(id) {
             return /databases/$(database)/documents/halls/$(hallId)/events/$(eventId)/conveyorReceipts/$(id);
           }
-          function authFields(d) {
+          function dishConfig() {
+            return get(eventPath()).data.get('conveyor', {}).get('dishes', {});
+          }
+          function receiptActor(d) {
             return signedIn() && d.actorEmail == email()
               && d.actorUid == request.auth.uid && d.at == request.time;
           }
           function validCount(d) {
-            return d.keys().hasOnly(['action','dishId','kitchen','diet','side','kind',
-                'units','capacity','actorEmail','actorUid','at'])
-              && d.keys().hasAll(['action','dishId','kitchen','diet','side','kind',
-                'units','capacity','actorEmail','actorUid','at'])
-              && d.action == 'count' && authFields(d)
+            return d.keys().hasOnly(['action','dishId','kitchen','diet','side','kind','units',
+                'capacity','actorEmail','actorUid','at'])
+              && d.keys().hasAll(['action','dishId','kitchen','diet','side','kind','units',
+                'capacity','actorEmail','actorUid','at'])
+              && d.action == 'count' && receiptActor(d)
               && d.dishId is string && d.kitchen in ['F2','F3']
               && d.side in ['send','receive'] && d.diet in ['m','c','all']
               && d.kind in ['tray','partial']
               && d.capacity is int && d.units is int && d.units > 0
-              && (
-                (d.dishId == 'share' && d.diet == 'all'
-                  && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
-                ||
-                (d.dishId.matches('^d([1-9]|1[0-9]|20)
-        match /beoChunks/{partId} {
-          function activePart(d) {
-            let m = get(eventPath()).data.beo;
-            return d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks;
-          }
-          function validPart(d) {
-            let m = getAfter(eventPath()).data.beo;
-            return validBeo(m) && d.keys().hasOnly(['rev','index','bytes'])
-              && d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks
-              && partId == 'p' + string(d.index)
-              && d.bytes is bytes && d.bytes.size() ==
-                (d.index == m.chunks - 1 ? m.size - d.index * 786432 : 786432);
-          }
-          function removingOldTail() {
-            let m = getAfter(eventPath()).data.beo;
-            return validBeo(m) && resource.data.index >= m.chunks;
-          }
-          allow get: if canHall(hallId) && exists(eventPath()) && activePart(resource.data);
-          allow list: if false;
-          allow create, update: if canOperateHall(hallId) && validPart(request.resource.data);
-          allow delete: if (isRoot() && !existsAfter(eventPath()) && audited(eventKey(), 'event.delete'))
-            || (canOperateHall(hallId) && existsAfter(eventPath()) && removingOldTail());
-        }
-      }
-    }
-  }
-}
-)
+              && ((d.dishId == 'share' && d.diet == 'all'
+                    && d.kind == 'tray' && d.capacity == 1 && d.units == 1)
+                || (d.dishId.matches('^d([1-9]|1[0-9]|20)$')
                   && d.dishId in dishConfig() && d.diet in ['m','c']
                   && dishConfig()[d.dishId] is map
                   && dishConfig()[d.dishId].capacity is int
                   && dishConfig()[d.dishId].capacity in [4,5,6,7,8,9,10,11]
                   && d.capacity == dishConfig()[d.dishId].capacity
                   && ((d.kind == 'tray' && d.units == d.capacity)
-                    || (d.kind == 'partial' && d.units < d.capacity)))
-              );
+                    || (d.kind == 'partial' && d.units < d.capacity))));
           }
           function validUndo(d) {
             return d.keys().hasOnly(['action','originalId','actorUid','actorEmail','at'])
               && d.keys().hasAll(['action','originalId','actorUid','actorEmail','at'])
-              && d.action == 'undo' && authFields(d)
-              && d.originalId is string && d.originalId.matches('^[A-Za-z0-9]{20}
-        match /beoChunks/{partId} {
-          function activePart(d) {
-            let m = get(eventPath()).data.beo;
-            return d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks;
-          }
-          function validPart(d) {
-            let m = getAfter(eventPath()).data.beo;
-            return validBeo(m) && d.keys().hasOnly(['rev','index','bytes'])
-              && d.rev == m.rev && d.index is int && d.index >= 0 && d.index < m.chunks
-              && partId == 'p' + string(d.index)
-              && d.bytes is bytes && d.bytes.size() ==
-                (d.index == m.chunks - 1 ? m.size - d.index * 786432 : 786432);
-          }
-          function removingOldTail() {
-            let m = getAfter(eventPath()).data.beo;
-            return validBeo(m) && resource.data.index >= m.chunks;
-          }
-          allow get: if canHall(hallId) && exists(eventPath()) && activePart(resource.data);
-          allow list: if false;
-          allow create, update: if canOperateHall(hallId) && validPart(request.resource.data);
-          allow delete: if (isRoot() && !existsAfter(eventPath()) && audited(eventKey(), 'event.delete'))
-            || (canOperateHall(hallId) && existsAfter(eventPath()) && removingOldTail());
-        }
-      }
-    }
-  }
-}
-)
+              && d.action == 'undo' && receiptActor(d)
+              && d.originalId is string && d.originalId.matches('^[A-Za-z0-9]{20}$')
               && receiptId == 'undo_' + d.originalId
               && exists(receiptPath(d.originalId))
               && get(receiptPath(d.originalId)).data.action == 'count'
