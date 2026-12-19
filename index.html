@@ -67,7 +67,7 @@
   </section>
 
   <section id="vDeveloper" hidden>
-    <div class="head"><div><h1>Developer Console · V23.1</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
+    <div class="head"><div><h1>Developer Console · V23.2</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
     <div class="dev-console-grid">
       <section class="panel" style="grid-column:1/-1"><h2>System Health · LIVE</h2><p class="hint">Đọc trạng thái từ website và Firebase hiện tại. Kiểm tra GitHub thông qua API công khai; không cài token vào trình duyệt.</p><div class="row"><button type="button" id="devHealthRefresh" class="secondary">Kiểm tra tình trạng trực tiếp</button><a href="https://github.com/haiduc0082998/quan-ly-sanh/actions" target="_blank" rel="noopener noreferrer">Mở GitHub Actions</a></div><p id="devHealthStatus" role="status">Chưa kiểm tra.</p><div id="devHealthDetails" class="list"></div></section>
       <section class="panel" style="grid-column:1/-1"><h2>Update Center · Phê duyệt trước LIVE</h2><p class="hint">Đăng đề xuất trước khi triển khai. Duyệt trong Firebase KHÔNG tự triển khai GitHub Pages; bước phát hành GitHub Actions chỉ chạy thủ công.</p><div class="row"><button type="button" id="devPrefillV228" class="secondary" hidden>Nạp đề xuất V22.8 – Bếp &amp; Băng chuyền</button></div><form id="devUpdateForm" class="fields"><label>Tiêu đề<input id="devUpdateTitle" maxlength="160" required></label><label>Phiên bản<input id="devUpdateVersion" maxlength="50" placeholder="V22.8"></label><label>Nhánh GitHub<input id="devUpdateBranch" maxlength="200" placeholder="release/v22.7"></label><label>Commit SHA<input id="devUpdateCommit" maxlength="64"></label><label>Mô tả cập nhật<textarea id="devUpdateSummary" rows="3" maxlength="2000" required></textarea></label><button id="devUpdateSubmit" type="submit">Đăng cập nhật để phê duyệt</button></form><div class="row"><button type="button" class="secondary" id="devUpdateRefresh">Tải danh sách cập nhật</button><a href="https://github.com/haiduc0082998/quan-ly-sanh/pulls" target="_blank" rel="noopener noreferrer">Xem đề xuất GitHub</a></div><p id="devUpdateStatus" role="status"></p><div id="devUpdateList" class="list"></div></section>
@@ -181,7 +181,7 @@
       </div>
     </section>
     <section id="conveyorTab" class="panel con-panel" hidden>
-      <div class="con-heading"><div><h2>Bếp &amp; Băng chuyền · V23.1</h2><p class="hint">Đếm mâm cảm ứng theo tiệc · So sánh Bếp xuất và F&amp;B nhận · Firestore realtime</p></div><button type="button" id="conFullscreen" class="secondary">Toàn màn hình</button></div>
+      <div class="con-heading"><div><h2>Bếp &amp; Băng chuyền · V23.2</h2><p class="hint">Đếm mâm cảm ứng theo tiệc · So sánh Bếp xuất và F&amp;B nhận · Firestore realtime</p></div><button type="button" id="conFullscreen" class="secondary">Toàn màn hình</button></div>
       <p id="conGuestWarning" class="notice" hidden></p>
       <div id="conStats" class="con-stats" aria-live="polite"></div>
       <div class="con-toolbar">
@@ -190,7 +190,7 @@
         <label>Vị trí thao tác<select id="conSide"><option value="receive">F&amp;B nhận</option><option value="send">Bếp xuất</option></select></label>
         <label>Loại khách<select id="conDiet"><option value="m">Mặn</option><option value="c">Chay</option></select></label>
       </div>
-      <div class="con-actions"><span id="conConnection" role="status">Đang kết nối…</span><button type="button" class="secondary" id="conUndo">↶ Hoàn tác lần chạm cuối</button><button type="button" class="secondary" id="conEdit" hidden>+ Thiết lập menu</button></div>
+      <div class="con-actions"><span id="conConnection" role="status">Đang kết nối…</span><button type="button" class="secondary" id="conUndo">↶ Hoàn tác lần chạm cuối</button><button type="button" class="secondary danger" id="conResetArea" hidden>Reset khu vực</button><button type="button" class="secondary danger" id="conResetAll" hidden>Reset toàn tiệc</button><button type="button" class="secondary" id="conEdit" hidden>+ Thiết lập menu</button></div>
       <p id="conConfigInfo" class="hint"></p><p id="conStatus" role="status" aria-live="polite"></p><p id="conWriteErrors" class="notice" role="alert" hidden></p>
       <div id="conConfig" class="con-config" hidden>
         <h3>Cấu hình món theo tiệc</h3><p class="hint">Chỉ quản lý chính hoặc chủ sở hữu chỉnh sửa. Khẩu phần 4–11; không thể đổi quy cách món đã đếm.</p>
@@ -255,12 +255,12 @@
 <script src="JS/checklist.js?v=22.7"></script>
 <script src="JS/after-work.js?v=22.7"></script>
 <script src="JS/beo.js?v=22.8"></script>
-<script src="JS/conveyor.js?v=23.1"></script>
+<script src="JS/conveyor.js?v=23.2"></script>
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.1"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.1 · KITCHEN & CONVEYOR";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script type="module" src="JS/app.js?v=23.2"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.2 · KITCHEN & CONVEYOR";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 

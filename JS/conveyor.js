@@ -7,6 +7,10 @@ const el=id=>document.getElementById(id);
 const DEFAULTS=Array.from({length:7},(_,i)=>({id:'d'+(i+1),name:'Món '+(i+1),capacity:6}));
 let context='',eventData=null,receipts=[],unsub=null,editing=false,draft=null,lastId='',lastPromise=null,pendingCount=0,snapshotCache=false,snapshotPending=false,serverReady=false,writeErrors=[];
 const lastTouch=new Map();
+let adjusting=false;
+function scopedRows(rows,scope){return rows.filter(r=>(!scope.dishId||r.dishId===scope.dishId)&&(!scope.kitchen||r.kitchen===scope.kitchen)&&(!scope.diet||r.diet===scope.diet)&&(!scope.side||r.side===scope.side));}
+function readyToAdjust(){return serverReady&&!snapshotCache&&!snapshotPending&&!pendingCount&&!adjusting&&navigator.onLine;}
+function newest(rows){return [...rows].sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0)||(b.at?.nanoseconds||0)-(a.at?.nanoseconds||0)||b.id.localeCompare(a.id))[0];}
 const mode=()=>el('conMode')?.value||'portion';
 const kitchen=()=>el('conKitchen')?.value||'F2';
 const side=()=>el('conSide')?.value||'receive';
@@ -96,7 +100,7 @@ function renderCards(){
   card.append(node('h3','',dish.name),node('small','',m==='share'?'1 bàn / mâm':dish.capacity+' phần / mâm · '+(d==='m'?'Khách mặn':'Khách chay')));
   card.append(node('p','con-need','Cần: '+Math.floor(target/dish.capacity)+' mâm nguyên'+(target%dish.capacity?' + '+target%dish.capacity+' phần lẻ':'')));
   const big=node('button','con-touch', '+1 MÂM');
-  big.type='button';big.disabled=!can||missing||mixed||!serverReady||snapshotCache;
+  big.type='button';big.disabled=!can||missing||mixed||!serverReady||snapshotCache||adjusting;
   if(serverReady&&!snapshotCache&&!missing&&own.units>=target)big.classList.add(own.units===target?'con-enough':'con-over');
   const count=node('strong','',own.trays+' mâm đã ghi nhận');
   const line=node('span','',own.units+'/'+target+(m==='share'?' bàn':' phần'));
@@ -110,7 +114,7 @@ function renderCards(){
    const select=node('select');select.setAttribute('aria-label','Số phần lẻ cho '+dish.name);
    for(let p=1;p<dish.capacity;p++){const o=node('option','',p+' phần lẻ');o.value=String(p);select.append(o);}
    const btn=node('button','secondary','+ Ghi nhận lẻ');
-   btn.type='button';btn.disabled=!can||missing||mixed||!serverReady||snapshotCache;
+   btn.type='button';btn.disabled=!can||missing||mixed||!serverReady||snapshotCache||adjusting;
    btn.onclick=()=>tap(dish.id,dish.capacity,'partial',Number(select.value));
    row.append(select,btn);card.append(row);
   }
@@ -121,13 +125,30 @@ function renderCards(){
   const check=node('p','con-check','Bếp xuất: '+sent.units+' · F&B nhận: '+received.units+' · Chênh lệch: '+difference);
   if(difference!==0)check.classList.add('con-diff');card.append(check);
   if(mixed)card.append(node('p','con-diff','Đã có lượt ghi ở chế độ khu vực khác cho món này. Khóa ghi thêm để tránh đếm trùng. Quản lý cần đối chiếu và hoàn tác các lượt ghi trước khi chuyển chế độ.'));
-  root.append(card);
+  const controls=node('div','con-actions');
+  const scope={dishId:dish.id,kitchen:k,diet:d,side:s};
+  const owned=scopedRows(activeReceipts(),scope).filter(r=>api()?.canUndo?.(r)===true);
+  for(const kind of (m==='share'?['tray']:['tray','partial'])){
+   const btn=node('button','secondary',kind==='tray'?'−1 mâm':'Hoàn tác phần lẻ cuối');btn.type='button';
+   const row=newest(owned.filter(r=>r.kind===kind));btn.disabled=!readyToAdjust()||!row;
+   btn.onclick=()=>adjustRows([row],kind==='tray'?'Trừ 1 mâm':'Hoàn tác '+row.units+' phần lẻ',false);controls.append(btn);
+  }
+  if(api()?.canConfigure?.()===true){const reset=node('button','secondary danger','Reset món này');reset.type='button';reset.disabled=!readyToAdjust()||!scopedRows(activeReceipts(),scope).length;reset.onclick=()=>resetScope(scope,'Reset '+dish.name+' · '+(k==='ALL'?'Full sảnh':k)+' · '+names[s]);controls.append(reset);}
+  card.append(controls);root.append(card);
  }
  const undo=el('conUndo');if(undo){
   const valid=lastId&&activeReceipts().some(r=>r.id===lastId);
-  undo.disabled=!can||!valid;
+  undo.disabled=!can||!valid||!readyToAdjust();
  }
 }
+async function adjustRows(rows,label,admin){
+ if(!readyToAdjust()||!rows.length|| (admin&&api()?.canConfigure?.()!==true))return;
+ if(!window.confirm(label+' — hoàn tác '+rows.length+' lượt đã xác nhận? Giữ nguyên lịch sử.'))return;
+ const key=context;adjusting=true;render();let done=0,failed=0;
+ try{for(const row of rows){if(context!==key)break;try{await api().undo(row.id);done++;}catch(e){failed++;writeErrors.push('Hoàn tác '+row.id+': '+(e.message||e));}}if(context===key)status(label+': đã hoàn tác '+done+' lượt'+(failed?', thất bại '+failed+' lượt. Kiểm tra lại trước khi tiếp tục.':'. Các lượt ghi mới sau xác nhận không bị reset.'),!!failed);}
+ finally{if(context===key){adjusting=false;render();}}
+}
+function resetScope(scope,label){return adjustRows(scopedRows(activeReceipts(),scope),label,true);}
 function renderHistory(){
  const root=el('conHistory');if(!root)return;root.replaceChildren();
  if(!receipts.length){root.append(node('p','hint','Chưa có lượt ghi nhận nào.'));return;}
@@ -159,7 +180,7 @@ function renderConfig(){
   n.e.maxLength=70;n.e.oninput=()=>dish.name=n.e.value;
   for(let value=4;value<=11;value++){const o=node('option','',value+' phần');o.value=String(value);c.e.append(o);}
   c.e.value=String(dish.capacity);
-  const used=receipts.some(x=>x.action==='count'&&x.dishId===dish.id);
+  const used=activeReceipts().some(x=>x.dishId===dish.id)||receipts.some(x=>x.pending&&x.action==='count'&&x.dishId===dish.id);
   c.outer.hidden=mode()==='share';
   c.e.disabled=used;
   c.e.onchange=()=>dish.capacity=Number(c.e.value);
@@ -172,6 +193,7 @@ function renderConfig(){
 function render(){
  const tab=el('conveyorTab');if(!tab||tab.hidden)return;
  renderStats();renderCards();renderHistory();
+ for(const id of ['conResetArea','conResetAll']){const b=el(id);if(b){b.hidden=api()?.canConfigure?.()!==true;b.disabled=!readyToAdjust()||!activeReceipts().length;}}
  const dietField=el('conDiet')?.closest('label');if(dietField)dietField.hidden=mode()==='share';
  // Do not rebuild form controls while the kitchen manager is typing.
  if(!editing||!el('conSettings')?.children.length||!api()?.canConfigure?.())renderConfig();
@@ -183,7 +205,7 @@ function render(){
   'Đã lưu cấu hình món trên Firebase.':'Chưa lưu cấu hình món: quản lý phải chọn "Lưu cấu hình" trước khi đếm Share hoặc Portion.';
 }
 async function tap(id,capacity,kind,units){
- if(api()?.canTap?.()!==true||totals().missing)return status('Bạn không có quyền hoặc chưa có dữ liệu Đếm khách.',true);
+ if(adjusting||api()?.canTap?.()!==true||totals().missing)return status('Bạn không có quyền hoặc chưa có dữ liệu Đếm khách.',true);
  if(!navigator.onLine||!serverReady||snapshotCache)return status('Chưa có kết nối Firebase xác nhận. Chưa ghi nhận mâm.',true);
  if(!eventData?.conveyor?.dishes)return status('Quản lý cần lưu cấu hình món trước khi bắt đầu.',true);
  const currentArea=kitchen(),currentDiet=diet(),otherAreas=currentArea==='ALL'?['F2','F3']:['ALL'];
@@ -204,7 +226,7 @@ async function tap(id,capacity,kind,units){
  finally{if(context===key){pendingCount=Math.max(0,pendingCount-1);render();}}
 }
 async function undo(){
- if(!lastId||!api()?.canTap?.())return;
+ if(!lastId||!api()?.canTap?.()||!readyToAdjust())return;
  const id=lastId,key=context;
  const button=el('conUndo');button.disabled=true;
  try{
@@ -216,14 +238,14 @@ async function undo(){
  finally{render();}
 }
 async function save(){
- if(!editing||!api()?.canConfigure?.())return;
+ if(!editing||!api()?.canConfigure?.()||!readyToAdjust())return status('Chờ Firebase đồng bộ trước khi lưu cấu hình.',true);
  const out={};
  for(const d of draft){
   if(!/^d(?:[1-9]|1[0-9]|20)$/.test(d.id)||!validDish(d))return status('Tên món hoặc quy cách không hợp lệ.',true);
   out[d.id]={name:d.name.trim(),capacity:d.capacity};
  }
  if(!Object.keys(out).length)return status('Phải có ít nhất một món.',true);
- for(const old of receipts.filter(r=>r.action==='count'&&!receipts.some(x=>x.action==='undo'&&x.originalId===r.id))){
+ for(const old of activeReceipts()){
   if(old.dishId==='share')continue;
   if(old.diet==='all'){if(!out[old.dishId])return status('Không thể xóa món Share đã đếm.',true);continue;}
   if(!out[old.dishId]||out[old.dishId].capacity!==old.capacity)
@@ -244,6 +266,8 @@ function bind(){
  };
  el('conSave').onclick=save;
  el('conUndo').onclick=undo;
+ el('conResetArea').onclick=()=>resetScope({kitchen:kitchen()},'Reset khu vực '+(kitchen()==='ALL'?'Full sảnh':kitchen())+' · cả Bếp xuất và F&B nhận, mọi món và loại khách');
+ el('conResetAll').onclick=()=>resetScope({},'RESET TOÀN TIỆC · mọi khu vực, món, loại khách, Bếp xuất và F&B nhận');
  el('conFullscreen').onclick=()=>{
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   else el('conveyorTab')?.requestFullscreen?.().catch(()=>status('Thiết bị không hỗ trợ toàn màn hình.',true));
@@ -265,12 +289,12 @@ function open(){
  render();
 }
 function close(){
- unsub?.();unsub=null;context='';eventData=null;receipts=[];lastId='';lastPromise=null;editing=false;draft=null;pendingCount=0;snapshotCache=false;snapshotPending=false;serverReady=false;writeErrors=[];lastTouch.clear();
+ unsub?.();unsub=null;context='';eventData=null;receipts=[];lastId='';lastPromise=null;editing=false;draft=null;pendingCount=0;snapshotCache=false;snapshotPending=false;serverReady=false;writeErrors=[];adjusting=false;lastTouch.clear();
 }
 window.wpConveyorOpen=open;
 window.wpConveyorClose=close;
 window.wpConveyorApplyEvent=d=>{eventData=d;render();};
 window.wpConveyorRefresh=render;
-window.wpConveyorMath={totals,activeReceipts,tally,dishes};
+window.wpConveyorMath={totals,activeReceipts,tally,dishes,scopedRows};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 })();

@@ -116,3 +116,10 @@ test('Pending count and undo do not alter confirmed totals; cache cannot erase s
  receive([a,{id:'u',action:'undo',originalId:'a',pending:true}],{fromCache:false,hasPendingWrites:true});assert.equal(count(),1);
  receive([a,{id:'u',action:'undo',originalId:'a'}],{fromCache:false,hasPendingWrites:false});assert.equal(count(),0);
 });
+
+test('Reset scope isolates dish, kitchen, diet and side; area and event include all matching receipts',()=>{
+ const w=createHarness({guest:guestFixture()});const rows=[{dishId:'d1',kitchen:'F2',diet:'m',side:'receive'},{dishId:'d1',kitchen:'F2',diet:'m',side:'send'},{dishId:'d2',kitchen:'F2',diet:'all',side:'receive'},{dishId:'d1',kitchen:'F3',diet:'m',side:'receive'}];
+ assert.equal(w.wpConveyorMath.scopedRows(rows,{dishId:'d1',kitchen:'F2',diet:'m',side:'receive'}).length,1);
+ assert.equal(w.wpConveyorMath.scopedRows(rows,{kitchen:'F2'}).length,3);
+ assert.equal(w.wpConveyorMath.scopedRows(rows,{}).length,4);
+});
