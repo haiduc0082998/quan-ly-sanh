@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="CSS/style.css?v=22.9">
+<style>#dashTable th,#dashTable td{padding:8px;border-bottom:1px solid #dbe2e8}#dashTable th{font-size:12px}#vDashboard .panel{min-width:0}#vDashboard h2{margin-top:0}</style>
 <style>.dev-console-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.dev-console-grid .panel{min-width:0}.dev-console-grid .panel h2{margin-top:0}.dev-console-grid .panel button{margin:5px 5px 5px 0}.dev-console-grid .panel select{display:block;width:100%;margin-top:8px}.dev-console-grid .dev-check{display:block;margin:12px 0}.dev-record{padding:8px 0;border-bottom:1px solid #ddd}.dev-record small{display:block;margin-top:3px}#devMockList{padding-left:22px}</style>
 </head>
 <body>
@@ -52,6 +53,23 @@
     <div id="hallCards" class="cards"></div>
   </section>
 
+  <section id="vDashboard" hidden>
+    <div class="head"><div><a class="back" href="#/">‹ Sảnh tiệc</a><h1>Management Dashboard</h1><p class="hint">V23.4 · Chỉ Chủ sở hữu &amp; Admin chính</p></div><button type="button" class="secondary" id="dashRefresh">Làm mới</button></div>
+    <div class="panel fields">
+      <label>Ngày báo cáo<input id="dashDate" type="date"></label>
+      <label>Ca tiệc<select id="dashShift"><option value="all">Cả ngày</option><option value="noon">Ca trưa (trước 15:00)</option><option value="evening">Ca tối (từ 15:00)</option></select></label>
+      <label>Sảnh<select id="dashHall"><option value="">Tất cả sảnh</option></select></label>
+    </div>
+    <p id="dashStatus" class="hint" role="status"></p>
+    <div id="dashStats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px"></div>
+    <section class="panel">
+      <div class="head"><div><h2>Chi tiết từng tiệc</h2><p class="hint">Tổng nhân sự theo lượt phân công, không trùng người kiêm nhiệm trong cùng tiệc.</p></div><button type="button" id="dashExport" class="secondary" disabled>Xuất báo cáo Excel (CSV)</button></div>
+      <p class="hint">Bàn (layout) gồm cả bàn dự phòng; Bàn đang mở không tính DP chưa mở. Khách thực tế là số đã nhập ở Đếm khách. Ký hiệu — = chưa có dữ liệu; khi thiếu dữ liệu, tổng là số đã ghi nhận, chưa chắc đầy đủ.</p>
+      <div style="overflow-x:auto"><table id="dashTable" style="width:100%;border-collapse:collapse;white-space:nowrap;text-align:left">
+        <thead><tr><th>Sảnh</th><th>Tiệc</th><th>Giờ</th><th>Nhân sự</th><th>Bàn</th><th>Bàn mở</th><th>Mặn TT</th><th>Chay TT</th><th>Mặn CT</th><th>Chay CT</th><th>Bàn đếm đủ</th></tr></thead><tbody id="dashRows"></tbody>
+      </table></div>
+    </section>
+  </section>
   <section id="vHall" hidden>
     <div class="head"><div><a class="back" href="#/">‹ Sảnh tiệc</a><h1 id="hallName"></h1><p id="hallInfo" class="hint"></p></div>
       <div class="row"><button class="secondary" id="btnEditHall" hidden>Sửa sảnh</button><button id="btnAddEvent">Tạo tiệc mới</button></div></div>
@@ -67,7 +85,7 @@
   </section>
 
   <section id="vDeveloper" hidden>
-    <div class="head"><div><h1>Developer Console · V23.3</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
+    <div class="head"><div><h1>Developer Console · V23.4</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
     <div class="dev-console-grid">
       <section class="panel" style="grid-column:1/-1"><h2>System Health · LIVE</h2><p class="hint">Đọc trạng thái từ website và Firebase hiện tại. Kiểm tra GitHub thông qua API công khai; không cài token vào trình duyệt.</p><div class="row"><button type="button" id="devHealthRefresh" class="secondary">Kiểm tra tình trạng trực tiếp</button><a href="https://github.com/haiduc0082998/quan-ly-sanh/actions" target="_blank" rel="noopener noreferrer">Mở GitHub Actions</a></div><p id="devHealthStatus" role="status">Chưa kiểm tra.</p><div id="devHealthDetails" class="list"></div></section>
       <section class="panel" style="grid-column:1/-1"><h2>Update Center · Phê duyệt trước LIVE</h2><p class="hint">Đăng đề xuất trước khi triển khai. Duyệt trong Firebase KHÔNG tự triển khai GitHub Pages; bước phát hành GitHub Actions chỉ chạy thủ công.</p><div class="row"><button type="button" id="devPrefillV228" class="secondary" hidden>Nạp đề xuất V22.8 – Bếp &amp; Băng chuyền</button></div><form id="devUpdateForm" class="fields"><label>Tiêu đề<input id="devUpdateTitle" maxlength="160" required></label><label>Phiên bản<input id="devUpdateVersion" maxlength="50" placeholder="V22.8"></label><label>Nhánh GitHub<input id="devUpdateBranch" maxlength="200" placeholder="release/v22.7"></label><label>Commit SHA<input id="devUpdateCommit" maxlength="64"></label><label>Mô tả cập nhật<textarea id="devUpdateSummary" rows="3" maxlength="2000" required></textarea></label><button id="devUpdateSubmit" type="submit">Đăng cập nhật để phê duyệt</button></form><div class="row"><button type="button" class="secondary" id="devUpdateRefresh">Tải danh sách cập nhật</button><a href="https://github.com/haiduc0082998/quan-ly-sanh/pulls" target="_blank" rel="noopener noreferrer">Xem đề xuất GitHub</a></div><p id="devUpdateStatus" role="status"></p><div id="devUpdateList" class="list"></div></section>
@@ -260,8 +278,8 @@
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.3"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.3 · SMART ALLOCATION";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script type="module" src="JS/app.js?v=23.4"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.4 · MANAGEMENT DASHBOARD";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 

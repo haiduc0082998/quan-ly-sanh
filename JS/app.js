@@ -7,6 +7,7 @@ import {
   Bytes, collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
   onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import { eventMetrics, aggregateDashboard, csvText } from './dashboard-core.mjs?v=23.4';
 import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
@@ -142,8 +143,9 @@ addEventListener('online', showSync);
 addEventListener('offline', showSync);
 
 /* ---------- Màn hình ---------- */
-const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit', 'vDeveloper'];
+const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit', 'vDeveloper', 'vDashboard'];
 function show(id) {
+  if (id !== 'vDashboard' && dashboardStops.length) clearDashboard();
   VIEWS.forEach((v) => ($(v).hidden = v !== id));
   const nav = id === 'vUsers' ? 'users' : id === 'vAudit' ? 'audit' : id === 'vDeveloper' ? 'developer' : 'home';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
@@ -156,6 +158,7 @@ function problem(text) {
 let route = { hid: null, eid: null, page: 'home' };
 function readRoute() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
+  if (p[0] === 'dashboard') return { page: 'dashboard', hid: null, eid: null };
   if (p[0] === 'lich-su') return { page: 'audit', hid: null, eid: null };
   if (p[0] === 'developer') return { page: 'developer', hid: null, eid: null };
   if (p[0] === 'phan-quyen') return { page: 'users', hid: null, eid: null };
@@ -170,11 +173,16 @@ function go() {
   if (next.eid !== openEvent.eid || next.hid !== openEvent.hid) closeEvent();
   if (next.page !== 'hall' || next.hid !== openHall.hid) closeHall();
   route = next;
+  if (route.page === 'dashboard') {
+    if (!isMain() || isDeveloperViewer()) { clearDashboard(); location.hash = '#/'; return; }
+    if (!hallsReady) return show('vLoading');
+    show('vDashboard'); openDashboard(); return;
+  }
   if (route.page === 'developer') {
     if (!canDeveloper()) return (location.hash = '#/');
     show('vDeveloper');
     window.wpDeveloperConsoleInit?.({
-      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V23.2 · Kitchen & Conveyor Smart Control',
+      email:me.email,uid:auth.currentUser?.uid||'',role:isOwner()?'Chủ sở hữu – Developer':me.role,enabled:true,owner:isOwner(),build:'WP SMART F&B V23.4 · Management Dashboard',
       updates:{
         async list(){if(!canDeveloper())throw Error('Không có quyền Developer.');const q=await getDocs(query(collection(db,'developerUpdates'),orderBy('createdAt','desc'),limit(50)));return q.docs.map(x=>({id:x.id,...x.data()}));},
         async create(item){if(!isOwner()||!ownerDev)throw Error('Chỉ Chủ sở hữu – Developer được đăng cập nhật.');
@@ -282,6 +290,7 @@ $('btnLogout').onclick = async () => {
 let unsubs = [];
 let hallUnsubs = new Map();
 function stopAll() {
+  clearDashboard();
   window.clReset?.(true);
   closeEvent();
   closeHall();
@@ -451,7 +460,7 @@ function drawHome() {
   const list = [...halls.values()].sort(byName);
   $('homeNote').textContent = list.length ? (isMain() ? `${list.length} sảnh` : `Bạn được giao ${list.length} sảnh`) : '';
   if (!hallsReady) return ($('hallCards').innerHTML = '<div class="empty">Đang tải…</div>');
-  if (!list.length)
+  if (!list.length && !isMain())
     return ($('hallCards').innerHTML = isMain()
       ? '<div class="empty"><b>Chưa có sảnh nào.</b><br>Bấm “Thêm sảnh” để nhập tên và dãy bàn.</div>'
       : `<div class="empty"><b>Bạn chưa được giao sảnh nào.</b><br>Gửi Gmail <b>${esc(me.email)}</b> cho admin chính. Khi được giao, sảnh sẽ tự hiện ở đây.</div>`);
@@ -464,8 +473,134 @@ function drawHome() {
       const who = users.filter((u) => isOperationalAccount(u) && u.role === 'sub' && (u.halls||[]).includes(h.id)).map((u) => u.name || u.email);
       return `<a class="card" href="#/sanh/${h.id}"><h2>${esc(h.name)}</h2>${miniPlan(h.layout)}<p class="hint">${tables} bàn · ${esc(h.pax)} khách/bàn${isMain() ? '<br>Phụ trách: ' + (esc(who.join(', ')) || 'chưa giao') : ''}</p></a>`;
     })
-    .join('');
+    .join('') + (isMain() && !isDeveloperViewer()
+      ? '<a class="card" href="#/dashboard"><h2>📊 Dashboard</h2><p class="hint">Báo cáo ngày · ca · sảnh<br>Nhân sự · Bàn · Khách</p></a>' : '');
 }
+
+/* ---------- Management Dashboard — Firestore read-only ---------- */
+let dashboardStops = [], dashboardToken = 0, dashboardRows = [], dashboardReady = false;
+const canDashboard = () => !!auth.currentUser && isMain() && !isDeveloperViewer() && route.page === 'dashboard';
+function clearDashboard() {
+  dashboardToken++;
+  for (const stop of dashboardStops) stop();
+  dashboardStops = [];
+  dashboardRows = [];
+  dashboardReady = false;
+  $('dashStats').innerHTML = $('dashRows').innerHTML = '';
+  $('dashStatus').textContent = '';
+  $('dashExport').disabled = true;
+}
+function openDashboard() {
+  if (!canDashboard()) return clearDashboard();
+  if (!$('dashDate').value)
+    $('dashDate').value = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  const select = $('dashHall'), selected = select.value;
+  select.innerHTML = '<option value="">Tất cả sảnh</option>' + [...halls.values()].sort(byName)
+    .map(h => '<option value="' + esc(h.id) + '">' + esc(h.name) + '</option>').join('');
+  if (halls.has(selected)) select.value = selected;
+  loadDashboard();
+}
+async function loadDashboard() {
+  clearDashboard();
+  if (!canDashboard()) return;
+  const date = $('dashDate').value, chosenHall = $('dashHall').value, token = dashboardToken;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { $('dashStatus').textContent = 'Hãy chọn ngày hợp lệ.'; return; }
+  if (!navigator.onLine) { $('dashStatus').textContent = 'Cần kết nối mạng để xác minh quyền và tải báo cáo mới nhất.'; return; }
+  $('dashStatus').textContent = 'Đang kiểm tra quyền và tải dữ liệu từ máy chủ…';
+  try {
+    // Prevent stale local role cache from granting the report after a revocation.
+    if (!isOwner()) {
+      const profile = await getDocFromServer(userRef(me.email));
+      if (!profile.exists() || profile.data().role !== 'main') throw Error('Tài khoản không còn quyền Admin chính.');
+    }
+    if (token !== dashboardToken || !canDashboard()) return;
+    const selected = [...halls.values()].filter(h => !chosenHall || h.id === chosenHall);
+    const results = new Map();
+    if (!selected.length) { dashboardReady = true; renderDashboard(); return; }
+    for (const hall of selected) {
+      const stop = onSnapshot(
+        query(collection(db, 'halls', hall.id, 'events'), where('f.date', '==', date)),
+        { includeMetadataChanges: true },
+        snapshot => {
+          if (token !== dashboardToken || !canDashboard()) return;
+          results.set(hall.id, {
+            confirmed: !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites,
+            rows: snapshot.docs.map(d => {
+              const e = d.data();
+              return {
+                hallName: hall.name, eventName: e.f?.event || 'Tiệc chưa đặt tên',
+                date, time: e.f?.time || '', ...eventMetrics(e)
+              };
+            })
+          });
+          dashboardRows = [...results.values()].flatMap(x => x.rows);
+          dashboardReady = results.size === selected.length && [...results.values()].every(x => x.confirmed);
+          renderDashboard();
+        },
+        error => {
+          if (token !== dashboardToken) return;
+          clearDashboard();
+          $('dashStatus').textContent = 'Lỗi tải dữ liệu báo cáo: ' + explain(error);
+        }
+      );
+      dashboardStops.push(stop);
+    }
+  } catch (error) {
+    if (token !== dashboardToken) return;
+    clearDashboard();
+    $('dashStatus').textContent = 'Không thể xem báo cáo: ' + (error.message || explain(error));
+  }
+}
+function dashboardFilteredRows() {
+  const shift = $('dashShift').value;
+  return dashboardRows.filter(row => shift === 'all' || row.shift === shift)
+    .sort((a, b) => a.time.localeCompare(b.time) || a.hallName.localeCompare(b.hallName, 'vi'));
+}
+function renderDashboard() {
+  if (!canDashboard()) return clearDashboard();
+  const rows = dashboardFilteredRows(), sum = aggregateDashboard(rows);
+  const display = value => value == null ? '—' : Number(value).toLocaleString('vi-VN');
+  const total = (a, b) => a == null || b == null ? null : a + b;
+  const stats = [
+    ['Tổng lượt nhân sự', sum.staff, sum.staffMissing],
+    ['Tổng số bàn (layout)', sum.tables, sum.tablesMissing],
+    ['Bàn đang mở', sum.openTables, sum.openTablesMissing],
+    ['Nhân sự / bàn', sum.staffMissing || sum.tablesMissing || !sum.tables ? null : (sum.staff / sum.tables).toFixed(2).replace('.', ','), 0],
+    ['Tổng số tiệc', sum.events, 0],
+    ['Khách mặn thực tế', sum.m, sum.mMissing],
+    ['Khách chay thực tế', sum.c, sum.cMissing],
+    ['Khách mặn chính thức', sum.officialM, sum.officialMMissing],
+    ['Khách chay chính thức', sum.officialC, sum.officialCMissing],
+    ['Tổng khách thực tế', total(sum.m, sum.c), Math.max(sum.mMissing, sum.cMissing)],
+    ['Tổng khách chính thức', total(sum.officialM, sum.officialC), Math.max(sum.officialMMissing, sum.officialCMissing)]
+  ];
+  $('dashStats').innerHTML = stats.map(([label, value, missing]) =>
+    '<div class="panel"><small>' + esc(label) + '</small><h2 style="margin:8px 0">' +
+    (value === null ? '—' : (typeof value === 'string' ? esc(value) : display(value))) + '</h2>' +
+    (missing ? '<small class="hint">Thiếu dữ liệu ' + missing + ' tiệc</small>' : '') + '</div>').join('');
+  const missingTime = dashboardRows.filter(x => x.shift === 'unknown').length;
+  $('dashStatus').textContent = (dashboardReady ? 'Đã tải đủ từ máy chủ' : 'Đang đồng bộ / số liệu tạm thời') +
+    ' · ' + rows.length + ' tiệc' + (missingTime ? ' · ' + missingTime + ' tiệc chưa có giờ (chỉ tính trong Cả ngày)' : '');
+  $('dashRows').innerHTML = rows.map(row =>
+    '<tr>' + [row.hallName, row.eventName, row.time || 'Chưa có giờ', display(row.staff),
+      display(row.tables), display(row.openTables), display(row.m), display(row.c),
+      display(row.officialM), display(row.officialC), (row.doneTables == null ? '—' : row.doneTables + '/' + row.openTables)]
+      .map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('');
+  $('dashExport').disabled = !dashboardReady || !rows.length;
+}
+$('dashDate').onchange = loadDashboard;
+$('dashHall').onchange = loadDashboard;
+$('dashShift').onchange = renderDashboard;
+$('dashRefresh').onclick = loadDashboard;
+$('dashExport').onclick = () => {
+  if (!canDashboard() || !dashboardReady) return;
+  const date = $('dashDate').value, rows = dashboardFilteredRows();
+  const url = URL.createObjectURL(new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = url; anchor.download = 'WP_Dashboard_' + date + '.csv';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 /* ---------- Thêm và sửa sảnh ---------- */
 let editing = null;
