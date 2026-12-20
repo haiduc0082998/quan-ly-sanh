@@ -67,7 +67,7 @@
   </section>
 
   <section id="vDeveloper" hidden>
-    <div class="head"><div><h1>Developer Console · V23.2</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
+    <div class="head"><div><h1>Developer Console · V23.3</h1><p class="hint">Developer Console dành cho Chủ sở hữu đã kích hoạt chế độ kỹ thuật hoặc tài khoản Developer được Firebase xác minh. Dữ liệu và nhật ký TEST chỉ tồn tại trong phiên trình duyệt; mọi thao tác LIVE vẫn phải tuân thủ quyền và nhật ký bảo mật.</p></div></div>
     <div class="dev-console-grid">
       <section class="panel" style="grid-column:1/-1"><h2>System Health · LIVE</h2><p class="hint">Đọc trạng thái từ website và Firebase hiện tại. Kiểm tra GitHub thông qua API công khai; không cài token vào trình duyệt.</p><div class="row"><button type="button" id="devHealthRefresh" class="secondary">Kiểm tra tình trạng trực tiếp</button><a href="https://github.com/haiduc0082998/quan-ly-sanh/actions" target="_blank" rel="noopener noreferrer">Mở GitHub Actions</a></div><p id="devHealthStatus" role="status">Chưa kiểm tra.</p><div id="devHealthDetails" class="list"></div></section>
       <section class="panel" style="grid-column:1/-1"><h2>Update Center · Phê duyệt trước LIVE</h2><p class="hint">Đăng đề xuất trước khi triển khai. Duyệt trong Firebase KHÔNG tự triển khai GitHub Pages; bước phát hành GitHub Actions chỉ chạy thủ công.</p><div class="row"><button type="button" id="devPrefillV228" class="secondary" hidden>Nạp đề xuất V22.8 – Bếp &amp; Băng chuyền</button></div><form id="devUpdateForm" class="fields"><label>Tiêu đề<input id="devUpdateTitle" maxlength="160" required></label><label>Phiên bản<input id="devUpdateVersion" maxlength="50" placeholder="V22.8"></label><label>Nhánh GitHub<input id="devUpdateBranch" maxlength="200" placeholder="release/v22.7"></label><label>Commit SHA<input id="devUpdateCommit" maxlength="64"></label><label>Mô tả cập nhật<textarea id="devUpdateSummary" rows="3" maxlength="2000" required></textarea></label><button id="devUpdateSubmit" type="submit">Đăng cập nhật để phê duyệt</button></form><div class="row"><button type="button" class="secondary" id="devUpdateRefresh">Tải danh sách cập nhật</button><a href="https://github.com/haiduc0082998/quan-ly-sanh/pulls" target="_blank" rel="noopener noreferrer">Xem đề xuất GitHub</a></div><p id="devUpdateStatus" role="status"></p><div id="devUpdateList" class="list"></div></section>
@@ -120,7 +120,7 @@
         <div class="two"><label>Nhân sự nữ (Tên - Hạng)<textarea id="femaleStaff"></textarea></label><label>Nhân sự nam (Tên - Hạng)<textarea id="maleStaff"></textarea></label></div>
         <label>Trưởng nhóm (mỗi dòng một tên)<textarea id="leaders" class="short"></textarea></label>
         <details><summary>Định dạng 4 cột cũ (Tên; Nam/Nữ; Loại; Hạng)</summary><textarea id="staff"></textarea></details>
-        <div class="row"><button onclick="generate()">Xếp sơ đồ</button><button class="secondary" type="button" onclick="fillDoorPositions()">Xếp cửa / rót nước</button><button class="secondary" id="btnDemo">Nạp dữ liệu mẫu</button></div></section>
+        <div class="row"><button onclick="generate()">Xếp sơ đồ</button><button class="secondary" type="button" onclick="fillDoorPositions()">Xếp cửa / rót nước</button><button class="secondary" id="btnDemo">Nạp dữ liệu mẫu</button><button class="secondary" type="button" onclick="restoreAllocation()">Khôi phục sơ đồ trước</button></div></section>
       <section class="panel" id="output"><h2 class="controls">Sơ đồ phân bổ</h2><div id="result"></div></section>
       <div class="actions"><button onclick="wpPrintOpen('staff')">In / PDF A4 ngang</button><button onclick="exportCSV()">Xuất CSV cho Excel</button><button class="secondary" onclick="clearSelection()">Bỏ chọn vị trí</button>
         <p class="hint">Đổi vị trí: kéo tên thả lên tên khác, hoặc bấm lần lượt hai tên. Cụm bàn đi theo nhân sự. Kiểm tra lại cảnh báo sau khi đổi.</p></div>
@@ -248,7 +248,8 @@
   <div class="print-buttons"><a id="printDownload" download>Tải PDF</a><a id="printOpenFile" target="_blank" rel="noopener">Mở PDF</a><button id="printShare" type="button">Chia sẻ PDF</button><button id="printNow" type="button" class="secondary">In trực tiếp</button></div>
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
-<script src="JS/phan-bo.js?v=22.7"></script>
+<dialog id="allocationChoice" style="max-width:min(92vw,520px)"><h2>Phương án phân bổ nhân sự</h2><p>Tiệc đã có sơ đồ. Chọn cách xử lý danh sách CL mới:</p><p><label><input type="radio" name="allocationMode" id="allocationKeep" checked> <b>Giữ bảng cũ và bổ sung nhân sự</b></label><br>Chỉ lấp vị trí còn thiếu, giữ nguyên bàn và người đã chốt.</p><p><label><input type="radio" name="allocationMode"> <b>Xếp lại toàn bộ</b></label><br>Tính lại tất cả vị trí, kể cả vị trí chỉnh tay.</p><div class="row"><button type="button" class="secondary" onclick="document.getElementById('allocationChoice').close()">Hủy</button><button type="button" onclick="chooseAllocation()">Xác nhận</button></div></dialog>
+<script src="JS/phan-bo.js?v=23.3"></script>
 <script src="JS/dem-khach.js?v=22.8"></script>
 <script src="JS/cl-data.js?v=22.7"></script>
 <script src="JS/danh-sach-cl.js?v=22.7"></script>
@@ -259,8 +260,8 @@
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.2"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.2 · KITCHEN & CONVEYOR";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script type="module" src="JS/app.js?v=23.3"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.3 · SMART ALLOCATION";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 

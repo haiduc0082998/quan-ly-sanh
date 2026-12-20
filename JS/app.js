@@ -958,10 +958,24 @@ window.onChecklistChange = (patch) => {
   // Make checkmarks durable in Firestore's persistent local cache immediately.
   flush();
 };
-window.onPlan = () => {
+window.onPlan = (previous) => {
+  if(typeof previous==='string'&&openEvent.eid&&!isDeveloperViewer()){
+    try{localStorage.setItem('wpAllocationBackup:'+openEvent.hid+'/'+openEvent.eid,previous);}catch(e){console.warn('Không lưu được bản sao cục bộ',e);}
+  }
   queue('plan', JSON.stringify(model));
   // Giữ sơ đồ vừa xếp trên màn hình cho tới khi bản này được ghi.
   flush();
+};
+window.restoreAllocation=()=>{
+  if(!openEvent.eid||isDeveloperViewer())return;
+  try{
+    const previous=localStorage.getItem('wpAllocationBackup:'+openEvent.hid+'/'+openEvent.eid);
+    if(!previous)return alert('Chưa có bản sao sơ đồ trước trên thiết bị này.');
+    const restored=JSON.parse(previous);
+    if(!Array.isArray(restored.slots)||!Array.isArray(restored.lanes))throw Error('Bản sao không hợp lệ.');
+    if(!confirm('Khôi phục sơ đồ trước? Sơ đồ hiện tại sẽ được lưu làm bản sao cục bộ.'))return;
+    const current=model?JSON.stringify(model):null;model=restored;selected=null;render();window.onPlan(current);
+  }catch(e){alert(e.message);}
 };
 window.onGuestInit = (g, replace) => {
   if (isDeveloperViewer()) return Promise.reject(Error('Chế độ chỉ xem.'));

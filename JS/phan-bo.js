@@ -89,7 +89,62 @@ function parseLayout(text) {
   return sides;
 }
 function generate() {
-  if (model?.edited && !confirm('Sơ đồ đang có vị trí đổi tay. Xếp lại sẽ bỏ các thay đổi đó. Tiếp tục?')) return;
+  if (!model) return generateFresh();
+  const dlg=$('allocationChoice');
+  if(!dlg?.showModal)return alert('Trình duyệt chưa hỗ trợ hộp chọn phương án. Không thay đổi sơ đồ cũ.');
+  if(!dlg.open){$('allocationKeep').checked=true;dlg.showModal();}
+}
+function chooseAllocation(){
+  const keep=$('allocationKeep').checked;
+  $('allocationChoice').close();
+  generateFresh(keep);
+}
+function allocationKey(p){return String(p?.name||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('vi');}
+function supplementPlan(old,people,leaderNames,allowMen){
+  const next=JSON.parse(JSON.stringify(old));
+  const key=allocationKey, incoming=new Map(people.map(p=>[key(p),p]));
+  const leaders=new Map(leaderNames.map(name=>[key({name}),{name,type:'LEAD',grade:'',old:true}]));
+  for(const k of leaders.keys())if(incoming.has(k))throw Error('Trưởng nhóm trùng danh sách phục vụ: '+leaders.get(k).name);
+  const used=new Set(),doorUsed=new Set(),missing=new Set();
+  for(const slot of next.slots){if(!slot.p)continue;const k=key(slot.p);used.add(k);if(!(slot.kind==='leader'?leaders:incoming).has(k))missing.add(slot.p.name);}
+  for(const slot of next.doorSlots||[]){if(!slot.p)continue;const k=key(slot.p);doorUsed.add(k);if(!incoming.has(k))missing.add(slot.p.name);}
+  const pool=people.filter(p=>!used.has(key(p))).sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name,'vi'));
+  function fill(slot,test,prefer=()=>true){
+    let i=pool.findIndex(p=>test(p)&&prefer(p));if(i<0)i=pool.findIndex(test);
+    if(i<0)return;
+    slot.p=pool.splice(i,1)[0];used.add(key(slot.p));
+  }
+  // Never alter an occupied slot, its group, or its table IDs.
+  for(const slot of next.slots.filter(s=>!s.p&&s.kind==='leader')){
+    const p=[...leaders.values()].find(p=>!used.has(key(p))&&!doorUsed.has(key(p)));if(p){slot.p=p;used.add(key(p));}
+  }
+  const empty=next.slots.filter(s=>!s.p&&s.kind!=='leader');
+  const order=s=>s.priority?0:s.kind==='runner'?1:s.kind==='bar'?2:s.kind==='service'?4:3;
+  for(const slot of empty.sort((a,b)=>order(a)-order(b)||a.id-b.id)){
+    const test=p=>{
+      if(slot.priority&&!p.old)return false;
+      if(slot.kind==='service')return p.sex==='F'||next.share||allowMen;
+      if(slot.kind==='bar')return p.sex==='M'||slot.label==='BAR 3';
+      if(slot.kind==='special')return p.sex==='M'&&['FULL','PT','PARTTIME','5H'].includes(p.type);
+      return p.sex==='M'&&(!slot.extra||p.old);
+    };
+    fill(slot,test,p=>slot.kind==='bar'?(slot.fresh?p.fresh:p.old):slot.kind==='wash'?p.level==='C':slot.kind==='service'&&slot.load===3?p.old:true);
+  }
+  next.unused=pool;
+  // Existing door assignments (including unlocked ones) stay exactly as assigned.
+  const doorPool=[...new Map([...next.slots.filter(s=>s.p).map(s=>s.p),...pool].map(p=>[key(p),p])).values()];
+  next.doorSlots=next.doorSlots||doorDefinitions(next).map(d=>({...d,p:null,locked:false,kiêm:false}));
+  for(const slot of next.doorSlots.filter(s=>!s.p)){
+    const p=doorPool.find(p=>incoming.has(key(p))&&!doorUsed.has(key(p))&&doorSlotEligible(p,slot,next));
+    if(p){slot.p=p;doorUsed.add(key(p));}
+  }
+  next.warnings=(next.warnings||[]).filter(w=>!w.startsWith('Bổ sung CL:'));
+  for(const name of missing)next.warnings.push('Bổ sung CL: '+name+' không có trong danh sách mới; giữ vị trí cũ, quản lý cần xác minh.');
+  refreshDoorWarnings(next);
+  next.edited=true;
+  return next;
+}
+function generateFresh(keep=false) {
   try {
     let sides = parseLayout($('layout').value);
     const maxTables=sides.flat().reduce((a,b)=>a+b,0);
@@ -116,7 +171,7 @@ function generate() {
       if (!line.trim()) continue;
       let [name, sex, type = '', grade = ''] = line.split(/[;\t]/).map((x) => x.trim());
       if (!name || !sex || !['nam', 'nữ', 'nu', 'm', 'f'].includes(sex.toLowerCase())) throw Error('Sai định dạng: ' + line);
-      let key = name.toLowerCase();
+      let key = allocationKey({name});
       if (seen.has(key)) throw Error('Trùng tên: ' + name);
       seen.add(key);
       type = type.toUpperCase();
@@ -134,6 +189,18 @@ function generate() {
         fresh = level === 'C';
       people.push({ name, sex: ['nam', 'm'].includes(sex.toLowerCase()) ? 'M' : 'F', type, grade, level, old, fresh, rank });
     }
+    if(keep&&model){
+      const currentLayout=sides.map(x=>x.join('-')).join('|');
+      const savedLayout=[0,1].map(side=>model.lanes.filter(l=>l.side===side).map(l=>l.cells.length).join('-')).join('|');
+      const same=currentLayout===savedLayout&&model.share===($('menu').value==='share')&&model.pax===num('pax')&&model.reserve===num('reserve')&&!!model.drinkService===!!$('doorDrink')?.checked&&['bar','belt','wash','special','care'].every(k=>model.slots.filter(s=>s.kind===k).length===num(k));
+      if(!same)throw Error('Layout hoặc cấu hình nhiệm vụ đã thay đổi. Giữ bảng cũ không thể áp dụng an toàn. Hãy khôi phục cấu hình cũ hoặc chọn xếp lại toàn bộ.');
+      const names=$('leaders').value.split('\n').map(x=>x.trim()).filter(Boolean);
+      const previous=JSON.stringify(model);
+      const next=supplementPlan(model,people,names,$('allow').value==='yes');
+      model=next;selected=null;render();window.onPlan?.(previous);
+      return;
+    }
+    const previous=model?JSON.stringify(model):null;
     let men = people.filter((p) => p.sex === 'M').sort((a, b) => a.rank - b.rank),
       women = people.filter((p) => p.sex === 'F').sort((a, b) => a.rank - b.rank);
     let slots = [],
@@ -473,7 +540,7 @@ function generate() {
       reserve: num('reserve'),
     };
     selected = null;
-    fillDoorPositions();
+    fillDoorPositions(previous);
   } catch (e) {
     alert(e.message);
   }
@@ -720,7 +787,7 @@ function refreshDoorWarnings(m){
   slot.kiêm=slot.role!=='drink'||m.slots.some(x=>x.p?.name===slot.p.name);
  }
 }
-function fillDoorPositions(){
+function fillDoorPositions(previous=null){
  if(!model){alert('Bạn cần bấm XẾP SƠ ĐỒ trước.');return;}
  model.drinkService=$('doorDrink')?.checked??false;
  const old=new Map((model.doorSlots||[]).map(s=>[s.key,s]));
@@ -741,7 +808,7 @@ function fillDoorPositions(){
   if(list.length){slot.p=list[0];used.add(slot.p.name);}
  }
  refreshDoorWarnings(model);
- model.edited=true;render();window.onPlan?.();
+ model.edited=true;render();window.onPlan?.(previous);
 }
 function assignDoor(key,value){
  if(!model)return;
