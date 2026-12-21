@@ -144,6 +144,10 @@ function supplementPlan(old,people,leaderNames,allowMen){
   next.edited=true;
   return next;
 }
+function markSupplement(old,next){
+ const prior=new Map(old.slots.map(s=>[s.id,s]));
+ for(const s of next.slots){const before=prior.get(s.id);if(s.p&&!before?.p)s.addedPerson=allocationKey(s.p);}
+}
 function generateFresh(keep=false) {
   try {
     let sides = parseLayout($('layout').value);
@@ -197,7 +201,7 @@ function generateFresh(keep=false) {
       const names=$('leaders').value.split('\n').map(x=>x.trim()).filter(Boolean);
       const previous=JSON.stringify(model);
       const next=supplementPlan(model,people,names,$('allow').value==='yes');
-      model=next;selected=null;render();window.onPlan?.(previous);
+      markSupplement(model,next);model=next;selected=null;render();window.onPlan?.(previous);
       return;
     }
     const previous=model?JSON.stringify(model):null;
@@ -540,6 +544,7 @@ function generateFresh(keep=false) {
       reserve: num('reserve'),
     };
     selected = null;
+    if(previous){const old=JSON.parse(previous);const existing=new Set([...old.slots,...(old.doorSlots||[])].filter(s=>s.p).map(s=>allocationKey(s.p)));for(const s of model.slots)if(s.p&&!existing.has(allocationKey(s.p)))s.addedPerson=allocationKey(s.p);}
     fillDoorPositions(previous);
   } catch (e) {
     alert(e.message);
@@ -551,7 +556,7 @@ function getSlot(id, m = model) {
 function person(id) {
   let s = getSlot(id),
     p = s.p;
-  return `<span class="person ${p ? esc(p.level || p.grade || p.type) : 'missing'} ${selected === id ? 'selected' : ''}" draggable="${!!p}" ondragstart="dragStart(event,${id})" ondragover="dragOver(event)" ondragleave="this.classList.remove('drop-target')" ondrop="dropStaff(event,${id})" ondragend="dragEnd()" onclick="swap(${id})">${p ? esc(p.name + ' – ' + (p.level || p.grade || p.type)) : 'CHƯA CÓ NV'}${s.extra ? ' · ' + esc(s.extra) : ''}</span>`;
+  return `<span class="person ${p ? esc(p.level || p.grade || p.type) : 'missing'} ${selected === id ? 'selected' : ''} ${p&&s.addedPerson===allocationKey(p)?'attendance-added':''}" draggable="${!!p}" ondragstart="dragStart(event,${id})" ondragover="dragOver(event)" ondragleave="this.classList.remove('drop-target')" ondrop="dropStaff(event,${id})" ondragend="dragEnd()" onclick="swap(${id})">${p ? esc(p.name + ' – ' + (p.level || p.grade || p.type)) : 'CHƯA CÓ NV'}${s.extra ? ' · ' + esc(s.extra) : ''}</span>`;
 }
 let dragId = null;
 function dragStart(e, id) {

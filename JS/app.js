@@ -7,7 +7,8 @@ import {
   Bytes, collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
   onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import { eventMetrics, aggregateDashboard, csvText } from './dashboard-core.mjs?v=23.4';
+import { attendanceRoster } from './attendance-core.mjs?v=23.5';
+import { eventMetrics, aggregateDashboard, csvText } from './dashboard-core.mjs?v=23.5';
 import { firebaseConfig } from './firebase-config.js';
 
 const app = initializeApp(firebaseConfig);
@@ -563,6 +564,7 @@ function renderDashboard() {
   const total = (a, b) => a == null || b == null ? null : a + b;
   const stats = [
     ['Tổng lượt nhân sự', sum.staff, sum.staffMissing],
+    ['Danh sách điểm danh',sum.attendanceExpected],['Đã điểm danh',sum.attendanceChecked],['Chưa điểm danh',sum.attendanceMissing],
     ['Tổng số bàn (layout)', sum.tables, sum.tablesMissing],
     ['Bàn đang mở', sum.openTables, sum.openTablesMissing],
     ['Nhân sự / bàn', sum.staffMissing || sum.tablesMissing || !sum.tables ? null : (sum.staff / sum.tables).toFixed(2).replace('.', ','), 0],
@@ -937,6 +939,7 @@ function closeEvent() {
   Object.assign(openEvent, { hid: null, eid: null, stop: null, data: null, plan: undefined });
   guestCancelInit();
   window.wpConveyorClose?.();
+  $('attendanceRows').innerHTML='';$('attendanceStats').textContent='';
   window.clReset?.();
   checkReset();
   afterReset();
@@ -991,6 +994,7 @@ function applyEvent(s) {
     if (at !== null) el.setSelectionRange(at, at);
   }
   applyPlan();
+  window.wpAttendanceRender?.();
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
   checkApply(d.checklist, (p) => dirty.has(p));
   afterApply(d.afterWork, (p) => dirty.has(p));
@@ -1067,6 +1071,25 @@ $('btnDemo').onclick = () => {
   names.forEach((k) => queue('f.' + k, $(k).value));
 };
 
+const attendanceBusy=new Set();
+window.wpAttendanceRender=()=>{
+ const d=openEvent.data;if(!d)return;
+ const rows=attendanceRoster(d.f,d.attendance),count=rows.filter(x=>x.checked).length;
+ $('attendanceStats').textContent='Danh sách: '+rows.length+' · Đã điểm danh: '+count+' · Chưa điểm danh: '+(rows.length-count);
+ const search=$('attendanceSearch').value.toLocaleLowerCase('vi'),filter=$('attendanceFilter').value;
+ $('attendanceRows').innerHTML=rows.filter(x=>x.name.toLocaleLowerCase('vi').includes(search)&&(filter==='all'||x.checked===(filter==='yes'))).map(x=>'<label class="attendance-row"><input type="checkbox" data-attendance="'+esc(x.key)+'" '+(x.checked?'checked ':'')+(!window.clAccessAllowed()||isDeveloperViewer()||attendanceBusy.has(openEvent.hid+'/'+openEvent.eid+'/'+x.key)?'disabled':'')+'><span><b>'+esc(x.name)+'</b><small>'+esc(x.sex+' · '+x.grade)+'</small></span></label>').join('')||'<p class="hint">Không có nhân viên phù hợp.</p>';
+};
+$('attendanceSearch').oninput=window.wpAttendanceRender;
+$('attendanceFilter').onchange=window.wpAttendanceRender;
+$('attendanceRows').onchange=async e=>{
+ const key=e.target.dataset.attendance;if(!key||!window.clAccessAllowed()||isDeveloperViewer())return;
+ const {hid,eid,data}=openEvent,session=hid+'/'+eid+'/'+key;
+ if(!attendanceRoster(data.f,data.attendance).some(x=>x.key===key)||attendanceBusy.has(session))return;
+ const checked=e.target.checked;attendanceBusy.add(session);e.target.disabled=true;
+ try{await commitUpdate(eventRef(hid,eid),{['attendance.'+key]:checked,...stamp()},'event.update',eventLabel());}
+ catch(err){toast(explain(err));}
+ finally{attendanceBusy.delete(session);if(openEvent.hid===hid&&openEvent.eid===eid)window.wpAttendanceRender();}
+};
 window.onField = queue;
 window.onFields = queueFields;
 window.checklistCanEdit = () => !!(me && openEvent.eid && !isDeveloperViewer() && halls.has(openEvent.hid));

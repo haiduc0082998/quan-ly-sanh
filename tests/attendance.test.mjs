@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {attendanceRoster,attendanceKey,attendanceTotals} from '../JS/attendance-core.mjs';
+test('attendance survives roster additions and normalized duplicate names',()=>{const f={femaleStaff:'An - A\nBình - C',maleStaff:'AN - B\nCường - A'};const saved={[attendanceKey('An')]:true};assert.equal(attendanceRoster(f,saved).length,3);assert.equal(attendanceTotals(f,saved).attendanceChecked,1);assert.equal(attendanceTotals(f,saved).attendanceMissing,2);});

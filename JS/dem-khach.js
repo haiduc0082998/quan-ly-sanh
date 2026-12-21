@@ -19,7 +19,10 @@ function guestNextOrder() {
 const guestKitchenOf = (i) => guest.k[i] || (i < guest.left ? 'F3' : 'F2');
 
 function tab(g) {
-  const section = g === 'conveyor' ? 'conveyor' : g === 'beo' ? 'beo' : g === 'after' ? 'after' : g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
+  const section = g === 'attendance' ? 'attendance' : g === 'conveyor' ? 'conveyor' : g === 'beo' ? 'beo' : g === 'after' ? 'after' : g === 'cl' ? 'cl' : g === 'checklist' ? 'checklist' : g === true ? 'guest' : 'staff';
+  $('attendanceTab').hidden=section!=='attendance';
+  $('tabAttendance').setAttribute('aria-pressed',String(section==='attendance'));
+  if(section==='attendance')window.wpAttendanceRender?.();
   $('staffTab').hidden = section !== 'staff';
   $('guestTab').hidden = section !== 'guest';
   const checklist = $('checklistTab');

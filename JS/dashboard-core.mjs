@@ -1,3 +1,4 @@
+import { attendanceTotals } from './attendance-core.mjs?v=23.5';
 // Management Dashboard V23.4 — pure functions, no Firebase writes.
 export function shiftOf(time) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time ?? ''));
@@ -32,6 +33,7 @@ export function eventMetrics(event) {
     }
   }
   const result = {
+    ...attendanceTotals(f,event?.attendance),
     staff: slots ? staffSet.size : null,
     tables: layoutTableCount(f.layout),
     openTables: null,
@@ -66,7 +68,7 @@ export function eventMetrics(event) {
 }
 export function aggregateDashboard(rows) {
   const out = { events: rows.length };
-  for (const key of ['staff', 'tables', 'openTables', 'doneTables', 'm', 'c', 'officialM', 'officialC']) {
+  for (const key of ['staff', 'tables', 'openTables', 'doneTables', 'm', 'c', 'officialM', 'officialC','attendanceExpected','attendanceChecked','attendanceMissing']) {
     const valid = rows.filter(r => Number.isFinite(r[key]));
     out[key] = valid.length ? valid.reduce((total, row) => total + row[key], 0) : (rows.length ? null : 0);
     out[key + 'Missing'] = rows.length - valid.length;

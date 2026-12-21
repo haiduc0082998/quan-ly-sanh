@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="CSS/style.css?v=22.9">
 <style>#dashTable th,#dashTable td{padding:8px;border-bottom:1px solid #dbe2e8}#dashTable th{font-size:12px}#vDashboard .panel{min-width:0}#vDashboard h2{margin-top:0}</style>
 <style>.dev-console-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.dev-console-grid .panel{min-width:0}.dev-console-grid .panel h2{margin-top:0}.dev-console-grid .panel button{margin:5px 5px 5px 0}.dev-console-grid .panel select{display:block;width:100%;margin-top:8px}.dev-console-grid .dev-check{display:block;margin:12px 0}.dev-record{padding:8px 0;border-bottom:1px solid #ddd}.dev-record small{display:block;margin-top:3px}#devMockList{padding-left:22px}</style>
-</head>
+<style>.person.attendance-added{background:#e0f2e4!important;border-color:#83b99a!important}.attendance-row{display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #dbe2e8}.attendance-row input{width:22px;height:22px}.attendance-row small{display:block}</style></head>
 <body>
 <header class="top">
   <a class="brand" href="#/"><b>WP SMART F&amp;B</b><span>White Palace Võ Văn Kiệt</span></a>
@@ -110,7 +110,7 @@
   </section>
   <section id="vEvent" hidden>
     <div class="head controls"><div><a class="back" id="backHall" href="#/"></a><h1 id="eventTitle"></h1><p id="eventBy" class="hint"></p></div><button class="secondary danger" id="btnDelEvent" hidden>Xóa tiệc</button></div>
-    <nav class="tabs event-tabs" aria-label="Chức năng tiệc"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button><button id="tabAfterWork" aria-pressed="false" onclick="tab('after')">Công việc sau tiệc</button><button id="tabCL" aria-pressed="false" onclick="tab('cl')">Danh sách CL</button><button id="tabBEO" aria-pressed="false" onclick="tab('beo')">BEO</button><button id="tabConveyor" aria-pressed="false" onclick="tab('conveyor')">Bếp &amp; Băng chuyền</button></nav>
+    <nav class="tabs event-tabs" aria-label="Chức năng tiệc"><button id="tabStaff" aria-pressed="true" onclick="tab(false)">Phân bổ nhân sự</button><button id="tabGuest" aria-pressed="false" onclick="tab(true)">Đếm khách</button><button id="tabChecklist" aria-pressed="false" onclick="tab('checklist')">Checklist tiệc</button><button id="tabAfterWork" aria-pressed="false" onclick="tab('after')">Công việc sau tiệc</button><button id="tabCL" aria-pressed="false" onclick="tab('cl')">Danh sách CL</button><button id="tabBEO" aria-pressed="false" onclick="tab('beo')">BEO</button><button id="tabConveyor" aria-pressed="false" onclick="tab('conveyor')">Bếp &amp; Băng chuyền</button><button id="tabAttendance" aria-pressed="false" onclick="tab('attendance')">Điểm danh nhân viên</button></nav>
 
     <div id="staffTab">
       <section class="panel controls"><h2>Thông tin sự kiện</h2><div class="fields">
@@ -198,6 +198,7 @@
         <p class="hint">Nữ trước, nam sau; trong mỗi nhóm: A → B → C, hạng khác ở cuối. Nhấn số điện thoại để gọi. Sao chép tên - hạng để dán vào Phân bổ nhân sự.</p>
       </div>
     </section>
+    <section id="attendanceTab" class="panel" hidden><h2>Điểm danh nhân viên</h2><p class="hint">Danh sách nhân sự nữ / nam · Sắp xếp theo tên · Đồng bộ theo tiệc</p><p id="attendanceStats" role="status"></p><div class="fields"><label>Tìm tên<input id="attendanceSearch" type="search"></label><label>Trạng thái<select id="attendanceFilter"><option value="all">Tất cả</option><option value="yes">Đã đến</option><option value="no">Chưa đến</option></select></label></div><div id="attendanceRows"></div></section>
     <section id="conveyorTab" class="panel con-panel" hidden>
       <div class="con-heading"><div><h2>Bếp &amp; Băng chuyền · V23.2</h2><p class="hint">Đếm mâm cảm ứng theo tiệc · So sánh Bếp xuất và F&amp;B nhận · Firestore realtime</p></div><button type="button" id="conFullscreen" class="secondary">Toàn màn hình</button></div>
       <p id="conGuestWarning" class="notice" hidden></p>
@@ -267,8 +268,8 @@
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
 <dialog id="allocationChoice" style="max-width:min(92vw,520px)"><h2>Phương án phân bổ nhân sự</h2><p>Tiệc đã có sơ đồ. Chọn cách xử lý danh sách CL mới:</p><p><label><input type="radio" name="allocationMode" id="allocationKeep" checked> <b>Giữ bảng cũ và bổ sung nhân sự</b></label><br>Chỉ lấp vị trí còn thiếu, giữ nguyên bàn và người đã chốt.</p><p><label><input type="radio" name="allocationMode"> <b>Xếp lại toàn bộ</b></label><br>Tính lại tất cả vị trí, kể cả vị trí chỉnh tay.</p><div class="row"><button type="button" class="secondary" onclick="document.getElementById('allocationChoice').close()">Hủy</button><button type="button" onclick="chooseAllocation()">Xác nhận</button></div></dialog>
-<script src="JS/phan-bo.js?v=23.3"></script>
-<script src="JS/dem-khach.js?v=22.8"></script>
+<script src="JS/phan-bo.js?v=23.5"></script>
+<script src="JS/dem-khach.js?v=23.5"></script>
 <script src="JS/cl-data.js?v=22.7"></script>
 <script src="JS/danh-sach-cl.js?v=22.7"></script>
 <script src="JS/checklist.js?v=22.7"></script>
@@ -278,8 +279,8 @@
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.4"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.4 · MANAGEMENT DASHBOARD";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script type="module" src="JS/app.js?v=23.5"></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.5 · SMART ATTENDANCE";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 
