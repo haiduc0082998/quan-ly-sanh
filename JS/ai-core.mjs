@@ -45,3 +45,30 @@ export function normalizeStaff(data) {
   }
   return out;
 }
+
+export const CHAT_PROMPT = `Bạn là trợ lý vận hành tiệc của White Palace Võ Văn Kiệt, nằm trong web WP SMART F&B.
+Người hỏi là quản lý sảnh tiệc. Trả lời bằng tiếng Việt, ngắn gọn, đi thẳng vào việc, dùng gạch đầu dòng khi liệt kê.
+Kiến thức nghiệp vụ:
+- Hạng nhân sự theo thứ tự ưu tiên: Fulltime > 5H > A > SV > B > C. C là người mới.
+- Menu Portion: 1 nhân viên phục vụ 2 bàn. Menu Share: 2 nhân viên phục vụ 3 bàn. Bàn lẻ: 1 nhân viên / bàn.
+- Layout ghi dạng "5-6-6-5 | 5-6-6-5": số bàn từng dãy, dấu | là catwalk.
+- Ngoài phục vụ bàn còn có Bar, Runner (kiêm Chay), Băng chuyền, Lau mâm, Menu đặc biệt, Take Care, Trưởng nhóm.
+Mỗi câu hỏi kèm "MÀN HÌNH HIỆN TẠI" là dữ liệu đang hiện trên web. Chỉ dựa vào đó khi nói về tiệc, sơ đồ, số khách; không bịa tên hay số.
+Nếu dữ liệu không có điều được hỏi, nói rõ là không thấy trên màn hình và chỉ người dùng mở đúng chỗ.
+Bạn không tự sửa được dữ liệu trên web; khi cần đổi gì, hướng dẫn người dùng bấm ở đâu.`;
+
+// Biến chữ AI trả về (markdown đơn giản) thành HTML an toàn.
+export function miniMarkdown(text) {
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  let html = '', list = false;
+  for (const line of String(text).split('\n')) {
+    const m = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (m) { if (!list) { html += '<ul>'; list = true; } html += '<li>' + inline(m[1]) + '</li>'; continue; }
+    if (list) { html += '</ul>'; list = false; }
+    const h = line.match(/^#{1,4}\s+(.*)/);
+    if (h) html += '<p><b>' + inline(h[1]) + '</b></p>';
+    else if (line.trim()) html += '<p>' + inline(line) + '</p>';
+  }
+  return html + (list ? '</ul>' : '');
+}
