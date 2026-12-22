@@ -33,9 +33,13 @@ const staffModel = getGenerativeModel(ai, {
   },
 });
 
+// Câu giải thích dễ hiểu, kèm dòng lỗi gốc để dò nguyên nhân.
 function explainAI(e) {
-  console.error(e);
   const m = String(e?.message || e);
+  return friendly(e, m) + '\n\nChi tiết: ' + (e?.code ? e.code + ' · ' : '') + m.slice(0, 300);
+}
+function friendly(e, m) {
+  console.error(e);
   if (/app.?check|attestation/i.test(m)) return (aiConfig.recaptchaEnterpriseKey || aiConfig.recaptchaV3Key ? 'App Check từ chối. Kiểm tra site key đúng loại và đã thêm tên miền ' + location.hostname + ' vào key.' : 'AI đang bật App Check nhưng trang chưa có site key reCAPTCHA. Xem README, mục AI.');
   if (/not been used|disabled|SERVICE_DISABLED|PERMISSION_DENIED|403/i.test(m)) return 'Firebase AI Logic chưa được bật cho dự án. Vào Firebase Console → AI Logic → Get started.';
   if (/not found|404/i.test(m)) return `Không tìm thấy model “${aiConfig.model}”. Đổi tên model trong JS/firebase-config.js.`;
@@ -84,6 +88,7 @@ $('aiRun')?.addEventListener('click', async () => {
     showResult();
   } catch (e) {
     $('aiError').textContent = explainAI(e);
+    $('aiError').style.whiteSpace = 'pre-line';
   }
   $('aiRun').disabled = false;
   $('aiRun').textContent = 'Cho AI sắp xếp';
@@ -175,6 +180,7 @@ async function send(q) {
   } catch (e) {
     out.classList.add('err');
     out.textContent = explainAI(e);
+    out.style.whiteSpace = 'pre-line';
     chat = chatModel.startChat(); // bỏ lượt lỗi khỏi lịch sử
   }
   busy = false;
