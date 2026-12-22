@@ -11,8 +11,9 @@ export const firebaseConfig = {
 };
 
 // Firebase AI Logic (Gemini). Đổi model ở đây khi cần, không phải sửa code khác.
-// recaptchaEnterpriseKey: để trống khi chưa bật App Check cho AI Logic.
+// App Check: dán site key reCAPTCHA vào một trong hai ô, đúng loại đã đăng ký trong Firebase → App Check → Apps.
 export const aiConfig = {
   model: 'gemini-4-hydrogen',
-  recaptchaEnterpriseKey: '',
+  recaptchaEnterpriseKey: '', // loại reCAPTCHA Enterprise
+  recaptchaV3Key: '', // loại reCAPTCHA v3
 };

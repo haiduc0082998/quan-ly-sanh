@@ -7,9 +7,12 @@ import { STAFF_PROMPT, normalizeStaff } from './ai-core.mjs?v=23.6';
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 // App Check chỉ bật khi đã có site key reCAPTCHA Enterprise trong firebase-config.js.
-if (aiConfig.recaptchaEnterpriseKey) {
-  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js');
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(aiConfig.recaptchaEnterpriseKey), isTokenAutoRefreshEnabled: true });
+if (aiConfig.recaptchaEnterpriseKey || aiConfig.recaptchaV3Key) {
+  const m = await import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js');
+  const provider = aiConfig.recaptchaEnterpriseKey
+    ? new m.ReCaptchaEnterpriseProvider(aiConfig.recaptchaEnterpriseKey)
+    : new m.ReCaptchaV3Provider(aiConfig.recaptchaV3Key);
+  m.initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
 }
 
 const ai = getAI(app, { backend: new GoogleAIBackend() });
@@ -33,7 +36,7 @@ const staffModel = getGenerativeModel(ai, {
 function explainAI(e) {
   console.error(e);
   const m = String(e?.message || e);
-  if (/app.?check|attestation/i.test(m)) return 'AI đang bật App Check nhưng trang chưa có site key reCAPTCHA. Xem README, mục AI.';
+  if (/app.?check|attestation/i.test(m)) return (aiConfig.recaptchaEnterpriseKey || aiConfig.recaptchaV3Key ? 'App Check từ chối. Kiểm tra site key đúng loại và đã thêm tên miền ' + location.hostname + ' vào key.' : 'AI đang bật App Check nhưng trang chưa có site key reCAPTCHA. Xem README, mục AI.');
   if (/not been used|disabled|SERVICE_DISABLED|PERMISSION_DENIED|403/i.test(m)) return 'Firebase AI Logic chưa được bật cho dự án. Vào Firebase Console → AI Logic → Get started.';
   if (/not found|404/i.test(m)) return `Không tìm thấy model “${aiConfig.model}”. Đổi tên model trong JS/firebase-config.js.`;
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(m)) return 'AI đang hết lượt dùng, thử lại sau ít phút.';
