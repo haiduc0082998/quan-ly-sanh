@@ -110,14 +110,3 @@ Chỉ lấy nhân viên từ danh sách nam/nữ, không lấy quản lý/trư�
 
 ### V22.0 – BEO PDF riêng tư
 Mỗi tiệc có một BEO hiện hành, tối đa 5 MiB. File được lưu thành các phần 768 KiB trong Firestore, metadata trong tiệc, cập nhật nguyên tử cùng audit. Người có quyền sảnh xem; người có quyền vận hành tải lên/thay PDF; Developer Viewer chỉ xem. PDF.js được đóng gói vào GitHub Pages, không gửi BEO tới dịch vụ xem bên ngoài. **Cần Publish toàn bộ firestore.rules V22.0** trong Firebase Console (vanhanhtiec) trước khi tải BEO thật. Không cần Cloud Storage hoặc Blaze. Không có dữ liệu tiệc thật trong demo.
-
-## AI (Firebase AI Logic, Gemini)
-
-Nút **✨ Sắp xếp danh sách bằng AI** trong phần Danh sách nhân sự: dán danh sách lộn xộn, AI chia nam, nữ, trưởng nhóm và đổi sang dạng `Tên - Hạng`. Người nào thiếu hạng hoặc không rõ giới tính được liệt kê ở mục “Cần xem lại”, không tự đưa vào.
-
-Bật một lần:
-1. Firebase Console → **AI Logic** → Get started → chọn **Gemini Developer API**.
-2. Nếu bước hướng dẫn bật **App Check** cho AI Logic: tạo site key reCAPTCHA Enterprise cho tên miền trang, dán vào `recaptchaEnterpriseKey` trong `JS/firebase-config.js`. Chưa có key thì vào Security → App Check → APIs và để Firebase AI Logic ở trạng thái Unenforced.
-3. Đổi model: sửa `model` trong `JS/firebase-config.js`.
-
-Code: `JS/ai.js` (gọi Gemini, hộp thoại), `JS/ai-core.mjs` (lời dặn và kiểm tra kết quả), test `tests/ai-core.test.mjs`.

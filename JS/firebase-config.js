@@ -9,11 +9,3 @@ export const firebaseConfig = {
   appId: '1:798953433365:web:3b239703e1d737444ba11c',
   measurementId: 'G-JW0B632BW0',
 };
-
-// Firebase AI Logic (Gemini). Đổi model ở đây khi cần, không phải sửa code khác.
-// App Check: dán site key reCAPTCHA vào một trong hai ô, đúng loại đã đăng ký trong Firebase → App Check → Apps.
-export const aiConfig = {
-  model: 'gemini-4-hydrogen',
-  recaptchaEnterpriseKey: '6LdF200uAAAAAMdGpo66I0cwroFTV5uYTIIa3a7b', // Fraud Defense (reCAPTCHA Enterprise)
-  recaptchaV3Key: '', // loại reCAPTCHA v3
-};
