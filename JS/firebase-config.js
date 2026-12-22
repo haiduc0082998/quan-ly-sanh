@@ -14,6 +14,6 @@ export const firebaseConfig = {
 // App Check: dán site key reCAPTCHA vào một trong hai ô, đúng loại đã đăng ký trong Firebase → App Check → Apps.
 export const aiConfig = {
   model: 'gemini-4-hydrogen',
-  recaptchaEnterpriseKey: '', // loại reCAPTCHA Enterprise
+  recaptchaEnterpriseKey: '6LdF200uAAAAAMdGpo66I0cwroFTV5uYTIIa3a7b', // Fraud Defense (reCAPTCHA Enterprise)
   recaptchaV3Key: '', // loại reCAPTCHA v3
 };
