@@ -1403,3 +1403,6 @@ button.con-touch:disabled{opacity:.55;cursor:not-allowed}
 .con-receipt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 10px;background:#fff;border:1px solid #e0eaf1;border-radius:7px;font-size:13px}
 .con-receipt strong{color:#17415b}
 .con-receipt small{margin-left:auto;color:#64748b}
+
+.ai-preview h3 { font-size: 14px; margin: 12px 0 4px; }
+.ai-preview pre { background: #f5f8fb; border-radius: 6px; padding: 8px 10px; margin: 0; white-space: pre-wrap; font: inherit; font-size: 14px; max-height: 180px; overflow: auto; }
