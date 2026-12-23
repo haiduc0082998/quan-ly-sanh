@@ -12,7 +12,9 @@ if (aiConfig.recaptchaEnterpriseKey || aiConfig.recaptchaV3Key) {
   const provider = aiConfig.recaptchaEnterpriseKey
     ? new m.ReCaptchaEnterpriseProvider(aiConfig.recaptchaEnterpriseKey)
     : new m.ReCaptchaV3Provider(aiConfig.recaptchaV3Key);
-  m.initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
+  const appCheck = m.initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
+  // Lấy thử mã App Check để biết lý do nếu Google từ chối (key sai dự án, thiếu tên miền…).
+  window.__appCheckProbe = () => m.getToken(appCheck, true).then(() => 'App Check lấy mã được.', (e) => 'App Check: ' + (e?.code || '') + ' ' + String(e?.message || e).slice(0, 300));
 }
 
 const ai = getAI(app, { backend: new GoogleAIBackend() });
@@ -34,9 +36,11 @@ const staffModel = getGenerativeModel(ai, {
 });
 
 // Câu giải thích dễ hiểu, kèm dòng lỗi gốc để dò nguyên nhân.
-function explainAI(e) {
+async function explainAI(e) {
   const m = String(e?.message || e);
-  return friendly(e, m) + '\n\nChi tiết: ' + (e?.code ? e.code + ' · ' : '') + m.slice(0, 300);
+  let probe = '';
+  if (/app.?check/i.test(m) && window.__appCheckProbe) probe = '\n' + (await window.__appCheckProbe());
+  return friendly(e, m) + '\n\nChi tiết: ' + (e?.code ? e.code + ' · ' : '') + m.slice(0, 300) + probe;
 }
 function friendly(e, m) {
   console.error(e);
@@ -87,7 +91,7 @@ $('aiRun')?.addEventListener('click', async () => {
     result = await askStaff(raw);
     showResult();
   } catch (e) {
-    $('aiError').textContent = explainAI(e);
+    $('aiError').textContent = await explainAI(e);
     $('aiError').style.whiteSpace = 'pre-line';
   }
   $('aiRun').disabled = false;
@@ -179,7 +183,7 @@ async function send(q) {
     if (!all) out.innerHTML = '<p>AI không trả lời câu này. Thử hỏi cách khác nhé.</p>';
   } catch (e) {
     out.classList.add('err');
-    out.textContent = explainAI(e);
+    out.textContent = await explainAI(e);
     out.style.whiteSpace = 'pre-line';
     chat = chatModel.startChat(); // bỏ lượt lỗi khỏi lịch sử
   }
