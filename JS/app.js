@@ -475,7 +475,7 @@ function drawHome() {
       return `<a class="card" href="#/sanh/${h.id}"><h2>${esc(h.name)}</h2>${miniPlan(h.layout)}<p class="hint">${tables} bàn · ${esc(h.pax)} khách/bàn${isMain() ? '<br>Phụ trách: ' + (esc(who.join(', ')) || 'chưa giao') : ''}</p></a>`;
     })
     .join('') + (isMain() && !isDeveloperViewer()
-      ? '<a class="card" href="#/dashboard"><h2>📊 Dashboard</h2><p class="hint">Báo cáo ngày · ca · sảnh<br>Nhân sự · Bàn · Khách</p></a>' : '');
+      ? '<a class="card dash" href="#/dashboard"><h2>📊 Dashboard</h2><p class="hint">Báo cáo ngày · ca · sảnh<br>Nhân sự · Bàn · Khách</p></a>' : '');
 }
 
 /* ---------- Management Dashboard — Firestore read-only ---------- */
@@ -775,7 +775,7 @@ function listenEvents() {
         .map((e) => {
           const url = '#/sanh/' + hid + '/tiec/' + e.id;
           const stats = checkStats(undefined, e.checklist || {});
-          return `<div class="event-entry"><a class="item" href="${esc(url)}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small>${e.plan ? 'Đã xếp sơ đồ' : 'Chưa xếp sơ đồ'}</small></a><a class="event-check" href="${esc(url)}/checklist">Checklist <span>${stats.resolved}/${stats.total}</span></a></div>`;
+          return `<div class="event-entry"><a class="item" href="${esc(url)}"><time>${esc(showDate(e.f.date))} ${esc(e.f.time)}</time><b>${esc(e.f.event || 'Chưa đặt tên')}</b><small class="plan-state ${e.plan ? 'ok' : ''}">${e.plan ? 'Đã xếp sơ đồ' : 'Chưa xếp sơ đồ'}</small></a><a class="event-check" href="${esc(url)}/checklist">Checklist <span>${stats.resolved}/${stats.total}</span></a></div>`;
         })
         .join('') || '<div class="empty"><b>Chưa có tiệc nào trong sảnh này.</b><br>Bấm “Tạo tiệc mới” để bắt đầu.</div>';
   }, (e) => {

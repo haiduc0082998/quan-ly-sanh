@@ -1,0 +1,159 @@
+/* Lớp trang trí (giữ màu navy + đỏ cũ). Chỉ áp dụng trên màn hình, bản in không đổi.
+   Muốn bỏ: xóa dòng <link ... polish.css> trong index.html. */
+@media screen {
+  :root {
+    --gold-soft: #f3d9a4;
+    --shadow-sm: 0 1px 2px #0b1c2b14, 0 1px 3px #0b1c2b0f;
+    --shadow-md: 0 4px 14px #0b1c2b1a, 0 1px 3px #0b1c2b14;
+    --radius: 12px;
+  }
+  body {
+    background:
+      radial-gradient(1200px 400px at 85% -120px, #d7e3ee 0%, transparent 70%),
+      linear-gradient(180deg, #eef2f6 0%, #e9eef3 100%) fixed;
+  }
+
+  /* Thanh trên cùng */
+  .top {
+    background: linear-gradient(90deg, #142d43 0%, #17334b 55%, #1c3d59 100%);
+    box-shadow: 0 2px 10px #0b1c2b33;
+    border-bottom: 3px solid var(--red);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .brand {
+    display: grid !important;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .brand::before {
+    content: "";
+    grid-row: 1 / 3;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #ffffff14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 6v20' stroke='%23e0445e' stroke-width='3'/%3E%3Cg fill='%23ffe38b'%3E%3Ccircle cx='9' cy='11' r='2.6'/%3E%3Ccircle cx='9' cy='21' r='2.6'/%3E%3Ccircle cx='23' cy='11' r='2.6'/%3E%3Ccircle cx='23' cy='21' r='2.6'/%3E%3C/g%3E%3C/svg%3E") center / 26px no-repeat;
+    box-shadow: inset 0 0 0 1px #ffffff26;
+  }
+  .brand b { letter-spacing: 0.3px; }
+  .top nav a { transition: background 0.15s; }
+  .top nav a.on { box-shadow: inset 0 -2px 0 var(--gold-soft); }
+
+  /* Nút */
+  button { border-radius: 8px; transition: filter 0.15s, transform 0.05s, box-shadow 0.15s; }
+  button:not(.secondary):not(.ghost):not(.google) { box-shadow: 0 1px 2px #0b1c2b33; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+
+  /* Trang đăng nhập */
+  #vLogin {
+    background:
+      radial-gradient(500px 260px at 50% 30%, #ffffffb3 0%, transparent 70%);
+  }
+  .login {
+    box-shadow: 0 18px 50px #0b1c2b26, 0 2px 6px #0b1c2b14;
+    border-radius: 16px;
+    text-align: center;
+    padding: 40px 36px 34px;
+  }
+  .login::before {
+    content: "";
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
+    background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 6v20' stroke='%23e0445e' stroke-width='3'/%3E%3Cg fill='%23ffe38b'%3E%3Ccircle cx='9' cy='11' r='2.6'/%3E%3Ccircle cx='9' cy='21' r='2.6'/%3E%3Ccircle cx='23' cy='11' r='2.6'/%3E%3Ccircle cx='23' cy='21' r='2.6'/%3E%3C/g%3E%3C/svg%3E") center / 44px no-repeat;
+    box-shadow: 0 6px 16px #17334b4d;
+  }
+  .login h1 { font-size: 26px; }
+  .login .google { margin-top: 18px; border-radius: 10px; box-shadow: var(--shadow-sm); }
+  .login .google:hover { box-shadow: var(--shadow-md); }
+
+  /* Tiêu đề trang */
+  main h1 { letter-spacing: -0.2px; }
+  .head { padding-bottom: 14px; border-bottom: 1px solid #d4dce48c; }
+
+  /* Thẻ sảnh */
+  .cards { gap: 18px; }
+  .card {
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--navy), #2b5a80);
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: transparent; }
+  .card .plan { background: linear-gradient(180deg, #f4f7fa, #eaf0f5); border-radius: 10px; }
+  .card.dash { background: linear-gradient(160deg, #ffffff 0%, #fff8e8 100%); }
+  .card.dash::before { background: linear-gradient(90deg, #d9a630, var(--gold-soft)); }
+
+  /* Danh sách tiệc */
+  .list { gap: 10px; }
+  .item {
+    border: 0;
+    border-radius: 10px;
+    box-shadow: var(--shadow-sm);
+    border-left: 4px solid #c3cfdb;
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
+  a.item:hover { box-shadow: var(--shadow-md); border-left-color: var(--navy); }
+  .item time { color: var(--muted); font-weight: 500; }
+  .event-entry:has(.plan-state.ok) .item { border-left-color: #3f9b6e; }
+  .plan-state {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #eef1f4;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .plan-state.ok { background: #e2f3ea; color: #23744d !important; }
+  .empty { border-radius: var(--radius); background: #ffffffcc; }
+
+  /* Trang một tiệc */
+  .panel {
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  .panel > h2,
+  .panel > .controls > h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .panel > h2::before {
+    content: "";
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--red);
+  }
+  .tabs { border-bottom-color: #d4dce4; gap: 2px; }
+  .tabs button { border-radius: 8px 8px 0 0; transition: background 0.15s, color 0.15s; }
+  .tabs button:hover { background: #ffffff99; }
+  .tabs button[aria-pressed="true"] { background: #fff; box-shadow: 0 -1px 0 #d4dce4 inset; }
+  input, select, textarea { border-radius: 8px; transition: border-color 0.15s, box-shadow 0.15s; }
+  input:focus, select:focus, textarea:focus { border-color: #4f7ea8; box-shadow: 0 0 0 3px #4f7ea826; outline: none; }
+  .summary { border-radius: 10px; }
+
+  /* Thông báo nổi */
+  #toast { border-radius: 10px; border-left: 4px solid var(--gold-soft); }
+
+  @media (max-width: 800px) {
+    .top { position: static; }
+    .brand::before { width: 30px; height: 30px; background-size: 22px; }
+    .login { padding: 32px 22px 26px; }
+    .cards { gap: 14px; }
+  }
+}
