@@ -157,3 +157,106 @@
     .cards { gap: 14px; }
   }
 }
+
+/* ===== Tối ưu điện thoại (màn hình ≤ 800px) ===== */
+@media screen and (max-width: 800px) {
+  /* Thanh trên: 2 dòng gọn. Dòng 1: logo + trạng thái + Đăng xuất. Dòng 2: menu vuốt ngang. */
+  .top {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "brand me" "nav nav";
+    gap: 6px 10px !important;
+    padding: 8px 12px 0 !important;
+  }
+  .brand { grid-area: brand; min-width: 0; }
+  .brand span { display: none !important; }
+  .brand b { font-size: 16px !important; white-space: nowrap; }
+  .brand::before { width: 28px !important; height: 28px !important; background-size: 20px !important; }
+  .me { grid-area: me; width: auto !important; margin: 0 !important; gap: 8px !important; }
+  .me .who { display: none !important; }
+  .me .sync { font-size: 12px; }
+  #btnLogout { min-height: 34px !important; padding: 4px 10px !important; font-size: 13px; }
+  .top nav {
+    grid-area: nav;
+    display: flex !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 0 8px;
+    gap: 2px !important;
+  }
+  .top nav::-webkit-scrollbar { display: none; }
+  .top nav a {
+    flex: none;
+    white-space: nowrap;
+    padding: 9px 12px !important;
+    border-radius: 8px 8px 0 0 !important;
+    font-size: 14px;
+  }
+  .top nav a.on { background: #ffffff1f !important; box-shadow: inset 0 -3px 0 var(--gold-soft) !important; }
+
+  main { padding: 12px !important; }
+  main h1 { font-size: 21px !important; }
+  .head { margin: 2px 0 12px !important; padding-bottom: 10px; gap: 10px !important; }
+
+  /* Đầu trang tiệc: nút Xóa tiệc nhỏ, nằm góc phải cùng hàng tiêu đề */
+  #vEvent > .head { display: grid !important; grid-template-columns: 1fr auto; align-items: start !important; }
+  #btnDelEvent { min-height: 34px !important; padding: 4px 10px !important; font-size: 13px; }
+
+  /* Hàng tab của tiệc: một hàng vuốt ngang, dính dưới đầu trang khi cuộn */
+  #vEvent .event-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px !important;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    margin: 0 -12px 12px !important;
+    padding: 8px 12px !important;
+    background: #e9eef3f2;
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #d4dce4 !important;
+    scroll-snap-type: x proximity;
+  }
+  #vEvent .event-tabs::-webkit-scrollbar { display: none; }
+  #vEvent .event-tabs button {
+    flex: none !important;
+    white-space: nowrap !important;
+    min-height: 38px !important;
+    padding: 7px 14px !important;
+    font-size: 14px !important;
+    border-radius: 999px !important;
+    border: 1px solid #c9d4de !important;
+    background: #fff !important;
+    color: var(--muted) !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    scroll-snap-align: start;
+  }
+  #vEvent .event-tabs button[aria-pressed="true"] {
+    background: var(--navy) !important;
+    border-color: var(--navy) !important;
+    color: #fff !important;
+  }
+  #vEvent .event-tabs #tabChecklist:not([aria-pressed="true"]) { background: #e0f3ec !important; color: #105942 !important; border-color: #b9e0cf !important; }
+
+  /* Khung và ô nhập */
+  .panel { padding: 14px 12px !important; }
+  input, select, textarea { font-size: 16px !important; } /* tránh iPhone tự phóng to khi gõ */
+  .actions button, .row > button { flex: 1 1 auto; }
+
+  /* Danh sách tiệc: gọn hơn */
+  .item { padding: 11px 12px !important; gap: 4px 10px !important; }
+  .item time { min-width: 0 !important; font-size: 13px; }
+
+  /* Bong bóng chat và nhãn phiên bản nhỏ lại, không che nội dung */
+  .bot-fab { width: 48px !important; height: 48px !important; font-size: 21px !important; right: 10px !important; bottom: 14px !important; }
+  #allocation-build-tag { bottom: 2px !important; right: 2px !important; font-size: 9px !important; padding: 2px 6px !important; opacity: 0.55; pointer-events: none; }
+  main { padding-bottom: 72px !important; }
+  #toast { bottom: 72px !important; }
+}
+@media screen and (max-width: 800px) {
+  .top nav[hidden], .me[hidden] { display: none !important; }
+}
