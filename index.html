@@ -211,7 +211,7 @@
         <label>Loại khách<select id="conDiet"><option value="m">Mặn</option><option value="c">Chay</option></select></label>
       </div>
       <div class="con-actions"><span id="conConnection" role="status">Đang kết nối…</span><button type="button" class="secondary" id="conUndo">↶ Hoàn tác lần chạm cuối</button><button type="button" class="secondary danger" id="conResetArea" hidden>Reset khu vực</button><button type="button" class="secondary danger" id="conResetAll" hidden>Reset toàn tiệc</button><button type="button" class="secondary" id="conEdit" hidden>+ Thiết lập menu</button></div>
-      <p id="conConfigInfo" class="hint"></p><p id="conStatus" role="status" aria-live="polite"></p><p id="conWriteErrors" class="notice" role="alert" hidden></p>
+      <button type="button" id="conReconnect" class="secondary">Kết nối lại băng chuyền</button><p id="conConfigInfo" class="hint"></p><p id="conStatus" role="status" aria-live="polite"></p><p id="conWriteErrors" class="notice" role="alert" hidden></p>
       <div id="conConfig" class="con-config" hidden>
         <h3>Cấu hình món theo tiệc</h3><p class="hint">Chỉ quản lý chính hoặc chủ sở hữu chỉnh sửa. Khẩu phần 4–11; không thể đổi quy cách món đã đếm.</p>
         <div id="conSettings"></div>
@@ -284,11 +284,11 @@
 <script src="JS/checklist.js?v=22.7"></script>
 <script src="JS/after-work.js?v=22.7"></script>
 <script src="JS/beo.js?v=22.8"></script>
-<script src="JS/conveyor.js?v=23.2"></script>
+<script src="JS/conveyor.js?v=23.9.2"></script>
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.9.1"></script>
+<script type="module" src="JS/app.js?v=23.9.2"></script>
 <script type="module" src="JS/ai.js?v=23.8.1"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.9.2 · AI CHAT";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>

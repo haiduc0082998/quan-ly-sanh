@@ -100,7 +100,9 @@ function renderCards(){
   card.append(node('h3','',dish.name),node('small','',m==='share'?'1 bàn / mâm':dish.capacity+' phần / mâm · '+(d==='m'?'Khách mặn':'Khách chay')));
   card.append(node('p','con-need','Cần: '+Math.floor(target/dish.capacity)+' mâm nguyên'+(target%dish.capacity?' + '+target%dish.capacity+' phần lẻ':'')));
   const big=node('button','con-touch', '+1 MÂM');
-  big.type='button';big.disabled=!can||missing||mixed||!serverReady||snapshotCache||adjusting;
+  const blocked=!api()?.canTap?.()?'Tài khoản chưa có quyền thao tác sảnh':!eventData?.conveyor?.dishes?'Menu chưa được lưu':missing?'Chưa có dữ liệu đếm khách':mixed?'Đã đếm ở khu vực khác (Full sảnh / F2 / F3)':!serverReady||snapshotCache?'Chưa xác nhận kết nối Firebase':adjusting?'Đang điều chỉnh số mâm':!navigator.onLine?'Mất kết nối mạng':'';
+  big.type='button';big.disabled=!!blocked;
+  if(blocked){big.title=blocked;card.append(node('p','con-diff','Tạm khóa: '+blocked));}
   if(serverReady&&!snapshotCache&&!missing&&own.units>=target)big.classList.add(own.units===target?'con-enough':'con-over');
   const count=node('strong','',own.trays+' mâm đã ghi nhận');
   const line=node('span','',own.units+'/'+target+(m==='share'?' bàn':' phần'));
@@ -114,7 +116,7 @@ function renderCards(){
    const select=node('select');select.setAttribute('aria-label','Số phần lẻ cho '+dish.name);
    for(let p=1;p<dish.capacity;p++){const o=node('option','',p+' phần lẻ');o.value=String(p);select.append(o);}
    const btn=node('button','secondary','+ Ghi nhận lẻ');
-   btn.type='button';btn.disabled=!can||missing||mixed||!serverReady||snapshotCache||adjusting;
+   btn.type='button';btn.disabled=!!blocked;
    btn.onclick=()=>tap(dish.id,dish.capacity,'partial',Number(select.value));
    row.append(select,btn);card.append(row);
   }
@@ -252,8 +254,9 @@ async function save(){
    return status('Không thể xóa/đổi khẩu phần món đã đếm. Chỉ sửa tên hoặc thêm món.',true);
  }
  const btn=el('conSave');btn.disabled=true;
- try{await api().configure({dishes:out});editing=false;status('✓ Đã lưu cấu hình Firebase.');}
- catch(e){status('Không lưu cấu hình: '+(e.message||e),true);}
+ const key=context;
+ try{const confirmed=await api().configure({dishes:out});if(context!==key)return;if(confirmed)eventData=confirmed;editing=false;status('✓ Máy chủ đã xác nhận menu. Nhân viên được phân quyền có thể đếm khi đủ điều kiện.');}
+ catch(e){if(context===key)status('Không xác nhận được cấu hình: '+(e.message||e),true);}
  finally{btn.disabled=false;render();}
 }
 function bind(){
@@ -265,6 +268,8 @@ function bind(){
   if(!n)return;draft.push({id:n,name:'Món '+n.slice(1),capacity:6});renderConfig();
  };
  el('conSave').onclick=save;
+ el('conReconnect').onclick=()=>{close();open();};
+ window.addEventListener?.('online',()=>{if(context&&!el('conveyorTab').hidden){close();open();}});
  el('conUndo').onclick=undo;
  el('conResetArea').onclick=()=>resetScope({kitchen:kitchen()},'Reset khu vực '+(kitchen()==='ALL'?'Full sảnh':kitchen())+' · cả Bếp xuất và F&B nhận, mọi món và loại khách');
  el('conResetAll').onclick=()=>resetScope({},'RESET TOÀN TIỆC · mọi khu vực, món, loại khách, Bếp xuất và F&B nhận');
@@ -293,7 +298,7 @@ function close(){
 }
 window.wpConveyorOpen=open;
 window.wpConveyorClose=close;
-window.wpConveyorApplyEvent=d=>{eventData=d;render();};
+window.wpConveyorApplyEvent=d=>{eventData=d;if(!el('conveyorTab')?.hidden&&!context)open();else render();};
 window.wpConveyorRefresh=render;
 window.wpConveyorMath={totals,activeReceipts,tally,dishes,scopedRows};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();

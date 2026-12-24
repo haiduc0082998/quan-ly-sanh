@@ -865,8 +865,13 @@ window.wpConveyorAPI={
        ||!Number.isInteger(d.capacity)||d.capacity<4||d.capacity>11)throw Error('Tên hoặc số phần/mâm không hợp lệ.');
    }
    const current=conveyorSession();
-   await commitUpdate(eventRef(openEvent.hid,openEvent.eid),{conveyor:{dishes:ds},...stamp()},'event.update',eventLabel()+' · Cấu hình băng chuyền');
+   const ref=eventRef(openEvent.hid,openEvent.eid);
+   await commitUpdate(ref,{conveyor:{dishes:ds},...stamp()},'event.update',eventLabel()+' · Cấu hình băng chuyền');
+   const confirmed=await getDocFromServer(ref);
    if(conveyorSession()!==current)throw Error('Tiệc đã thay đổi.');
+   const saved=confirmed.data()?.conveyor?.dishes;
+   if(!saved||Object.keys(saved).length!==Object.keys(ds).length||Object.entries(ds).some(([id,d])=>saved[id]?.name!==d.name||saved[id]?.capacity!==d.capacity))throw Error('Menu trên máy chủ không khớp; hãy tải lại và kiểm tra.');
+   return confirmed.data();
  }
 };
 
