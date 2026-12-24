@@ -276,6 +276,7 @@ $('btnLogout').onclick = async () => {
   flush();
   if (sync.pending && !confirm('Còn thay đổi chưa gửi lên được. Đăng xuất bây giờ sẽ mất các thay đổi đó. Vẫn đăng xuất?')) return;
   stopAll();
+  window.clForgetGoogleToken();
   await signOut(auth);
   // Xóa dữ liệu đệm để người dùng máy sau không xem được.
   try {
@@ -916,15 +917,31 @@ async function deleteEventWithBeo(ref,label){
     auditDelete(tx,ref,'event.delete',label,actor);
   });
 }
+// Quyền đọc Google Sheet: cấp một lần, dùng lại cho mọi tiệc trong khoảng 55 phút
+// (mã của Google hết hạn sau 1 giờ). Giữ trong sessionStorage nên tải lại trang không phải cấp lại;
+// đóng tab hoặc đăng xuất thì mất. Hết hạn thì cửa sổ Google chỉ chọn tài khoản, không hỏi lại quyền.
+const CL_TOKEN_KEY = 'wpClGoogleToken';
+function clCachedToken(uid) {
+  try {
+    const t = JSON.parse(sessionStorage.getItem(CL_TOKEN_KEY) || 'null');
+    if (t && t.uid === uid && t.exp > Date.now() + 60000 && t.token) return t.token;
+  } catch {}
+  return '';
+}
+window.clForgetGoogleToken = () => { try { sessionStorage.removeItem(CL_TOKEN_KEY); } catch {} };
 window.clGetGoogleToken = async () => {
   const user = auth.currentUser, eid = openEvent.eid;
   if (!user || !window.clAccessAllowed()) throw Error('Bạn không còn quyền ở tiệc này.');
+  const cached = clCachedToken(user.uid);
+  if (cached) return cached;
   const provider = new GoogleAuthProvider();
   provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
-  provider.setCustomParameters({ prompt:'consent', login_hint:user.email });
+  provider.setCustomParameters({ login_hint:user.email });
   const result = await reauthenticateWithPopup(user, provider);
   if (auth.currentUser?.uid !== user.uid || openEvent.eid !== eid || !window.clAccessAllowed()) throw Error('Phiên hoặc tiệc đã thay đổi. Vui lòng thử lại.');
-  return GoogleAuthProvider.credentialFromResult(result)?.accessToken || '';
+  const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken || '';
+  if (token) try { sessionStorage.setItem(CL_TOKEN_KEY, JSON.stringify({ uid: user.uid, token, exp: Date.now() + 55 * 60000 })); } catch {}
+  return token;
 };
 let focusName = false;
 const dirty = new Map(); // đường dẫn trường -> giá trị chưa gửi

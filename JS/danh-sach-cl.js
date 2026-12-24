@@ -114,7 +114,7 @@
       status(result.length?'Đã lấy '+result.length+' CL · '+date+' · '+f.hall+' · '+f.shift+'.':'Không có CL khớp '+date+' · '+f.hall+' · '+f.shift+'. Kiểm tra ngày và sảnh trong Google Sheet.');
     }catch(e){
       if(!fresh())return;
-      if(e.status===401||e.status===403||e.scope){token='';connected=false;}
+      if(e.status===401||e.status===403||e.scope){token='';connected=false;window.clForgetGoogleToken?.();}
       const msg={
         'auth/popup-blocked':'Trình duyệt chặn cửa sổ Google. Mở web bằng Safari hoặc Chrome, cho phép cửa sổ bật lên rồi thử lại.',
         'auth/popup-closed-by-user':'Bạn đã đóng cửa sổ Google. Bấm kết nối lại.',
