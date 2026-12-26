@@ -269,7 +269,7 @@
   <p id="printStatus" role="status"></p></div><div id="printSheets" class="print-sheets"></div>
 </dialog>
 <dialog id="guestLayoutChoice" style="max-width:min(92vw,520px)"><form method="dialog"><h2>Cập nhật layout đếm khách</h2><p>Giữ nguyên số khách, bàn dự phòng và bếp từng dãy khi thêm bàn cuối dãy hiện có.</p><p><button value="keep" autofocus>Giữ dữ liệu cũ và thêm bàn</button></p><p><button value="reset" class="secondary">Tạo lại toàn bộ (xóa số khách)</button></p><button value="cancel" class="secondary">Hủy</button></form></dialog>
-<dialog id="allocationChoice" style="max-width:min(92vw,520px)"><h2>Phương án phân bổ nhân sự</h2><p>Tiệc đã có sơ đồ. Chọn cách xử lý danh sách CL mới:</p><p><label><input type="radio" name="allocationMode" id="allocationKeep" checked> <b>Giữ bảng cũ, thêm bàn và bổ sung nhân sự</b></label><br>Giữ nguyên bàn và người đã chốt; thêm bàn cuối dãy và lấp vị trí thiếu.</p><p><label><input type="radio" name="allocationMode"> <b>Xếp lại toàn bộ</b></label><br>Tính lại tất cả vị trí, kể cả vị trí chỉnh tay.</p><div class="row"><button type="button" class="secondary" onclick="document.getElementById('allocationChoice').close()">Hủy</button><button type="button" onclick="chooseAllocation()">Xác nhận</button></div></dialog>
+<dialog id="allocationChoice" style="max-width:min(92vw,520px)"><h2>Phương án phân bổ nhân sự</h2><p><button type="button" onclick="document.getElementById('allocationChoice').close();extendLayoutOnly()">Chỉ cập nhật layout – giữ nguyên nhân sự</button></p><p>Tiệc đã có sơ đồ. Chọn cách xử lý danh sách CL mới:</p><p><label><input type="radio" name="allocationMode" id="allocationKeep" checked> <b>Giữ bảng cũ, thêm bàn và bổ sung nhân sự</b></label><br>Giữ nguyên bàn và người đã chốt; thêm bàn cuối dãy và lấp vị trí thiếu.</p><p><label><input type="radio" name="allocationMode"> <b>Xếp lại toàn bộ</b></label><br>Tính lại tất cả vị trí, kể cả vị trí chỉnh tay.</p><div class="row"><button type="button" class="secondary" onclick="document.getElementById('allocationChoice').close()">Hủy</button><button type="button" onclick="chooseAllocation()">Xác nhận</button></div></dialog>
 <dialog id="dlgAi">
   <h2>Sắp xếp danh sách bằng AI</h2>
   <p class="hint">Dán danh sách lộn xộn (từ Zalo, Excel, ghi chú…). AI chia nam, nữ, trưởng nhóm và đổi sang dạng “Tên - Hạng”. Kiểm tra lại trước khi đưa vào.</p>
@@ -278,7 +278,7 @@
   <div id="aiPreview" class="ai-preview"></div>
   <div class="row end"><select id="aiMode" aria-label="Cách đưa vào" style="width:auto;margin:0"><option value="append">Thêm vào danh sách đang có</option><option value="replace">Thay toàn bộ danh sách</option></select><span class="grow"></span><button type="button" class="secondary" id="aiCancel">Đóng</button><button type="button" class="secondary" id="aiApply" hidden>Đưa vào danh sách</button><button type="button" id="aiRun">Cho AI sắp xếp</button></div>
 </dialog>
-<script src="JS/phan-bo.js?v=23.9.3"></script>
+<script src="JS/phan-bo.js?v=23.9.4"></script>
 <script src="JS/dem-khach.js?v=23.9.3"></script>
 <script src="JS/cl-data.js?v=22.7"></script>
 <script src="JS/danh-sach-cl.js?v=23.9.1"></script>

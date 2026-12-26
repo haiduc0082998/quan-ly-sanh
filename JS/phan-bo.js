@@ -94,6 +94,18 @@ function generate() {
   if(!dlg?.showModal)return alert('Trình duyệt chưa hỗ trợ hộp chọn phương án. Không thay đổi sơ đồ cũ.');
   if(!dlg.open){$('allocationKeep').checked=true;dlg.showModal();}
 }
+function extendLayoutOnly(){
+ try{
+  if(!model)throw Error('Chưa có sơ đồ nhân sự.');
+  if(window.wpReadOnly?.())return;
+  const previous=JSON.stringify(model),sides=parseLayout($('layout').value);
+  const next=expandAllocation(model,sides);
+  next.reserve=num('reserve');
+  if(!Number.isInteger(next.reserve)||next.reserve<0||next.reserve>next.total)throw Error('Số bàn dự phòng không hợp lệ.');
+  if(next.total===model.total&&next.reserve===model.reserve){alert('Sơ đồ đã khớp layout.');return;}
+  model=next;selected=null;render();window.onPlan?.(previous);
+ }catch(e){alert(e.message);}
+}
 function chooseAllocation(){
   const keep=$('allocationKeep').checked;
   $('allocationChoice').close();
@@ -163,6 +175,7 @@ function expandAllocation(old,sides){
    }
   }
  }
+ next.total=sides.flat().reduce((a,b)=>a+b,0);
  return next;
 }
 function generateFresh(keep=false) {
@@ -214,11 +227,13 @@ function generateFresh(keep=false) {
       const currentLayout=sides.map(x=>x.join('-')).join('|');
       const savedLayout=[0,1].map(side=>model.lanes.filter(l=>l.side===side).map(l=>l.cells.length).join('-')).join('|');
       const same=model.share===($('menu').value==='share')&&model.pax===num('pax')&&model.reserve===num('reserve')&&!!model.drinkService===!!$('doorDrink')?.checked&&['bar','belt','wash','special','care'].every(k=>model.slots.filter(s=>s.kind===k).length===num(k));
+      if(!same&&currentLayout!==savedLayout){extendLayoutOnly();return;}
       if(!same)throw Error('Cấu hình nhiệm vụ đã thay đổi. Giữ bảng cũ không thể áp dụng an toàn. Hãy khôi phục cấu hình cũ hoặc chọn xếp lại toàn bộ.');
       const names=$('leaders').value.split('\n').map(x=>x.trim()).filter(Boolean);
       const previous=JSON.stringify(model);
       const expanded=expandAllocation(model,sides);
       const next=supplementPlan(expanded,people,names,$('allow').value==='yes');
+      next.reserve=num('reserve');
       markSupplement(model,next);model=next;selected=null;render();window.onPlan?.(previous);
       return;
     }
