@@ -178,6 +178,21 @@ function expandAllocation(old,sides){
  next.total=sides.flat().reduce((a,b)=>a+b,0);
  return next;
 }
+function shareTeamChunks(lanes){
+ const chunks=[];
+ for(let i=0;i<lanes.length;i+=2){
+  const pair=lanes.slice(i,i+2),max=Math.max(...pair.map(l=>l.cells.length));
+  for(let start=0;start<max;start+=3){
+   const team='D'+pair.map(l=>l.number).join('–')+' · TEAM '+(Math.floor(start/3)+1);
+   for(const lane of pair){
+    const cells=lane.cells.slice(start,start+3);
+    if(cells.length===3){cells.forEach(c=>c.team=team);chunks.push({cells,places:2,depth:start});}
+    else for(const c of cells){c.team=team;chunks.push({cells:[c],places:1,depth:start});}
+   }
+  }
+ }
+ return chunks.sort((a,b)=>a.depth-b.depth||b.places-a.places);
+}
 function generateFresh(keep=false) {
   try {
     let sides = parseLayout($('layout').value);
@@ -332,13 +347,14 @@ function generateFresh(keep=false) {
     }
     let share = $('menu').value === 'share',
       total = sides.flat().reduce((a, b) => a + b, 0),
-      ideal = sides.reduce((a, b) => a + Math.ceil(b.reduce((x, y) => x + y, 0) * (share ? 2 / 3 : 1 / 2)), 0);
+      ideal = sides.reduce((a, b) => a + (share ? b.reduce((n,t)=>n+2*Math.floor(t/3)+t%3,0) : Math.ceil(b.reduce((x,y)=>x+y,0)/2)), 0);
     if (share || $('allow').value === 'yes') while (women.length < ideal && men.length) women.push(take(men));
+    const sideCapacity=sides.map(s=>share?s.reduce((n,t)=>n+2*Math.floor(t/3)+t%3,0):Math.ceil(s.reduce((a,b)=>a+b,0)/2));
     let pool = women.sort((a, b) => a.rank - b.rank),
       sideTables = sides.map((s) => s.reduce((a, b) => a + b, 0)),
-      counts = sideTables.map((t) => Math.min(Math.ceil(t * (share ? 2 / 3 : 1 / 2)), Math.floor((pool.length * t) / total)));
+      counts = sideTables.map((t,i) => Math.min(sideCapacity[i], Math.floor((pool.length * t) / total)));
     while (counts.reduce((a, b) => a + b, 0) < Math.min(pool.length, ideal)) {
-      let i = counts.findIndex((c, i) => c < Math.ceil(sideTables[i] * (share ? 2 / 3 : 1 / 2)));
+      let i = counts.findIndex((c, i) => c < sideCapacity[i]);
       if (i < 0) break;
       counts[i]++;
     }
@@ -361,17 +377,10 @@ function generateFresh(keep=false) {
       if (share && side === 1) cells = [...local].reverse().flatMap((l, i) => (i % 2 ? [...l.cells].reverse() : l.cells));
       let specs = [];
       if (share) {
-        // Share: luôn 2 nhân viên / 3 bàn, bàn lẻ còn lại 1 nhân viên / bàn.
-        // Thiếu người thì mỗi cụm có 1 người trước rồi mới thêm người thứ hai; chỗ trống hiện là thiếu.
-        for (let i = 0; i < t % 3; i++) specs.push([1, 1, 0]);
-        for (let i = 0; i < Math.floor(t / 3); i++) specs.push([3, 2, 0]);
-        let n = count;
-        for (let round = 1; round <= 2; round++)
-          for (let i = specs.length - 1; i >= 0 && n > 0; i--)
-            if (specs[i][1] >= round) {
-              specs[i][2]++;
-              n--;
-            }
+        const chunks=shareTeamChunks(local);
+        cells=chunks.flatMap(c=>c.cells);
+        let remaining=count;
+        specs=chunks.map(c=>{const n=Math.min(c.places,remaining);remaining-=n;return [c.cells.length,c.places,n];});
       } else {
         let left = t,
           n = count;
@@ -418,7 +427,7 @@ function generateFresh(keep=false) {
         for (let j = i + 1; j < g.cells.length; j++) v += distance(g.cells[i], g.cells[j]) ** 2;
       return v;
     }
-    for (let pass = 0; pass < 80; pass++) {
+    for (let pass = 0; !share && pass < 80; pass++) {
       let changed = false;
       for (let i = 0; i < groups.length; i++)
         for (let j = i + 1; j < groups.length; j++) {
@@ -458,7 +467,7 @@ function generateFresh(keep=false) {
       dest.priority = true;
       protectedIds.add(dest.id);
       let candidates = [
-        ...slots.filter((s) => s.kind === 'service' && !protectedIds.has(s.id) && s.p?.old).map((s) => ({ p: s.p, s })),
+        ...slots.filter((s) => s.kind === 'service' && !protectedIds.has(s.id) && s.p?.old && (!share || dest.p)).map((s) => ({ p: s.p, s })),
         ...pool.filter((p) => p.old).map((p) => ({ p })),
       ].sort((a, b) => a.p.rank - b.p.rank);
       let best = candidates[0];
@@ -732,7 +741,7 @@ function render() {
   for (let l of m.lanes) {
     html += `<div class="lane" style="grid-column:${col(l.number)};grid-row:2"><h4>DÃY ${l.number}</h4>`;
     for (let c of l.cells)
-      html += `<div class="table" style="${c.priority ? 'border:2px solid #b7791f;background:#fff5d6' : ''}">${esc(c.label)}${c.priority ? ' · ƯU TIÊN' : ''}${c.ids.map(person).join('')}</div>`;
+      html += `<div class="table" style="${c.priority ? 'border:2px solid #b7791f;background:#fff5d6' : ''}">${esc(c.label)}${c.priority ? ' · ƯU TIÊN' : ''}${m.share&&c.team?'<div style="font-size:10px;color:#38684c;font-weight:700;border-bottom:1px solid #9bbda5;margin-bottom:3px">'+esc(c.team)+'</div>':''}${c.ids.map(person).join('')}</div>`;
     html += '</div>';
   }
   html += `<div class="walk" style="grid-column:${left + 2};grid-row:2 / 6">CATWALK · CỬA CHÍNH</div>`;
