@@ -148,6 +148,23 @@ function markSupplement(old,next){
  const prior=new Map(old.slots.map(s=>[s.id,s]));
  for(const s of next.slots){const before=prior.get(s.id);if(s.p&&!before?.p)s.addedPerson=allocationKey(s.p);}
 }
+function expandAllocation(old,sides){
+ const next=JSON.parse(JSON.stringify(old));
+ for(let side=0;side<2;side++){
+  const lanes=next.lanes.filter(l=>l.side===side);
+  if(lanes.length!==sides[side].length||lanes.some((l,i)=>l.cells.length>sides[side][i]))throw Error('Giữ sơ đồ chỉ hỗ trợ thêm bàn cuối dãy hiện có. Không tự xóa hoặc đổi dãy.');
+  for(let i=0;i<lanes.length;i++){
+   const lane=lanes[i];
+   while(lane.cells.length<sides[side][i]){
+    const label='D'+lane.number+' B'+(lane.cells.length+1),id=next.slots.length;
+    const cell={label,ids:[id]};
+    next.slots.push({id,label,kind:'service',p:null,side,load:1,group:next.groups.length});
+    next.groups.push({cells:[cell],ids:[id]});lane.cells.push(cell);
+   }
+  }
+ }
+ return next;
+}
 function generateFresh(keep=false) {
   try {
     let sides = parseLayout($('layout').value);
@@ -196,11 +213,12 @@ function generateFresh(keep=false) {
     if(keep&&model){
       const currentLayout=sides.map(x=>x.join('-')).join('|');
       const savedLayout=[0,1].map(side=>model.lanes.filter(l=>l.side===side).map(l=>l.cells.length).join('-')).join('|');
-      const same=currentLayout===savedLayout&&model.share===($('menu').value==='share')&&model.pax===num('pax')&&model.reserve===num('reserve')&&!!model.drinkService===!!$('doorDrink')?.checked&&['bar','belt','wash','special','care'].every(k=>model.slots.filter(s=>s.kind===k).length===num(k));
-      if(!same)throw Error('Layout hoặc cấu hình nhiệm vụ đã thay đổi. Giữ bảng cũ không thể áp dụng an toàn. Hãy khôi phục cấu hình cũ hoặc chọn xếp lại toàn bộ.');
+      const same=model.share===($('menu').value==='share')&&model.pax===num('pax')&&model.reserve===num('reserve')&&!!model.drinkService===!!$('doorDrink')?.checked&&['bar','belt','wash','special','care'].every(k=>model.slots.filter(s=>s.kind===k).length===num(k));
+      if(!same)throw Error('Cấu hình nhiệm vụ đã thay đổi. Giữ bảng cũ không thể áp dụng an toàn. Hãy khôi phục cấu hình cũ hoặc chọn xếp lại toàn bộ.');
       const names=$('leaders').value.split('\n').map(x=>x.trim()).filter(Boolean);
       const previous=JSON.stringify(model);
-      const next=supplementPlan(model,people,names,$('allow').value==='yes');
+      const expanded=expandAllocation(model,sides);
+      const next=supplementPlan(expanded,people,names,$('allow').value==='yes');
       markSupplement(model,next);model=next;selected=null;render();window.onPlan?.(previous);
       return;
     }

@@ -59,6 +59,19 @@ function guestSame(a, b) {
   return !!a && !!b && a.left === b.left && a.n.join() === b.n.join();
 }
 
+function preserveGuestLayout(old,fresh){
+ if(!old)return fresh;
+ if(old.left!==fresh.left||old.n.length!==fresh.n.length||old.n.some((n,i)=>n>fresh.n[i]))throw Error('Giữ dữ liệu chỉ hỗ trợ thêm bàn cuối dãy hiện có. Không tự xóa hoặc đổi dãy.');
+ return {...fresh,k:{...old.k},t:{...old.t}};
+}
+function chooseGuestLayout(){
+ const dlg=$('guestLayoutChoice');
+ return new Promise(resolve=>{
+  dlg.returnValue='cancel';
+  dlg.addEventListener('close',()=>resolve(dlg.returnValue),{once:true});
+  dlg.showModal();
+ });
+}
 async function guestInit() {
   if(window.wpReadOnly?.())return;
   if(guestInitializing)return;
@@ -66,11 +79,15 @@ async function guestInit() {
   try {
     const fresh=guestBlank();
     if(guestSame(old,fresh))return guestRender();
-    const counted=old&&Object.values(old.t).some(t=>t.m!=null||t.c!=null||t.dp);
-    if(counted&&!confirm('Layout đã đổi. Số khách đã đếm sẽ bị xóa trên mọi thiết bị để dùng sơ đồ mới. Tiếp tục?'))return;
-    guestInitializing=true;guest=fresh;guestRender();
+    guestInitializing=true;
+    const choice=old?await chooseGuestLayout():'new';
+    if(token!==guestInitToken)return;
+    if(choice==='cancel'){guestInitializing=false;return;}
+    if(choice==='reset'&&!confirm('Xóa toàn bộ số khách đã nhập trên mọi thiết bị?')){guestInitializing=false;return;}
+    if(choice==='keep')preserveGuestLayout(old,fresh);
+    guest=fresh;guestRender();
     // Wait for initial document/transaction BEFORE letting cells write nested fields.
-    const saved=await window.onGuestInit?.(fresh,!!old);
+    const saved=await window.onGuestInit?.(fresh,!!old,choice,old);
     if(token!==guestInitToken)return;
     guest=saved||fresh;
     guestInitializing=false;guestRender();

@@ -1157,7 +1157,7 @@ window.restoreAllocation=()=>{
     const current=model?JSON.stringify(model):null;model=restored;selected=null;render();window.onPlan(current);
   }catch(e){alert(e.message);}
 };
-window.onGuestInit = (g, replace) => {
+window.onGuestInit = (g, replace, choice, expected) => {
   if (isDeveloperViewer()) return Promise.reject(Error('Chế độ chỉ xem.'));
   if(!openEvent.eid)return Promise.reject(Error('Chưa mở tiệc.'));
   const ref = eventRef(openEvent.hid, openEvent.eid), label=eventLabel(), actor=actorNow();
@@ -1168,8 +1168,10 @@ window.onGuestInit = (g, replace) => {
     if(!s.exists())throw Error('Tiệc không còn tồn tại.');
     const existing=s.data().guest;
     if(existing&&!replace)return existing;
-    auditUpdate(tx,ref,{guest:g,...stamp()},'event.update',label,actor);
-    return g;
+    if(replace&&(!existing||!guestSame(existing,expected)))throw Error('Layout vừa được thay đổi trên thiết bị khác. Hãy mở lại sơ đồ.');
+    const next=choice==='keep'?preserveGuestLayout(existing,g):g;
+    auditUpdate(tx,ref,{guest:next,...stamp()},'event.update',label,actor);
+    return next;
   });
 };
 // Đổi chỗ chạy trên bản mới nhất của máy chủ để hai người đổi cùng lúc không làm mất hay trùng nhân sự.
