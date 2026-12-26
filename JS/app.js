@@ -1,3 +1,4 @@
+import {bcns} from './bcns.mjs?v=23.9.6';
 // Đăng nhập, phân quyền, sảnh, tự lưu và đồng bộ.
 // Dùng chung các biến và hàm của phan-bo.js và dem-khach.js ($, esc, ids, model, guest, ...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
@@ -7,7 +8,7 @@ import {
   Bytes, collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, writeBatch, runTransaction,
   onSnapshot, query, orderBy, limit, where, arrayUnion, arrayRemove, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
-import { attendanceRoster } from './attendance-core.mjs?v=23.5';
+import { attendanceRoster } from './attendance-core.mjs?v=23.9.6';
 import { eventMetrics, aggregateDashboard, csvText } from './dashboard-core.mjs?v=23.5';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -17,7 +18,7 @@ const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
 const PAGE = 100;
-const FIELDS = [...ids.filter((k) => k !== 'venue'), 'officialM', 'officialC'];
+const FIELDS = [...ids.filter((k) => k !== 'venue'), 'officialM', 'officialC','bcnsFemale','bcnsMale','bcnsQL','bcnsBep','bcnsKT','bcnsShift','bcnsDP'];
 const HALL_NUM = { pax: [1, 50, 10], bar: [0, 4, 2], belt: [0, 2, 1], wash: [0, 2, 1], special: [0, 20, 1], care: [0, 20, 0] };
 
 let me = null; // { email, name, role, halls }
@@ -1016,6 +1017,7 @@ function applyEvent(s) {
     if (at !== null) el.setSelectionRange(at, at);
   }
   applyPlan();
+  renderBCNS();
   window.wpAttendanceRender?.();
   guestApply(d.guest ? { n: d.guest.n, left: d.guest.left, k: { ...d.guest.k }, t: { ...d.guest.t } } : null, (p) => dirty.has(p));
   checkApply(d.checklist, (p) => dirty.has(p));
@@ -1079,18 +1081,26 @@ document.addEventListener('visibilitychange', () => document.hidden && flush());
 
 for (const k of FIELDS)
   $(k).addEventListener($(k).type === 'checkbox' ? 'change' : 'input', () => {
-    if (['officialM','officialC'].includes(k) && $(k).value !== '' && (!Number.isSafeInteger(Number($(k).value)) || Number($(k).value)<0)) return;
+    if (['officialM','officialC','bcnsFemale','bcnsMale','bcnsDP'].includes(k) && $(k).value !== '' && (!Number.isSafeInteger(Number($(k).value)) || Number($(k).value)<0)) return;
     queue('f.' + k, $(k).type === 'checkbox' ? String($(k).checked) : $(k).value);
     if (['event', 'date', 'time', 'drink', 'duration'].includes(k) && model) render();
     if (['event', 'date', 'time', 'pax', 'layout', 'officialM', 'officialC'].includes(k)) guestUpdate();
     if (k === 'event') drawEventHead();
+    renderBCNS();
   });
+function renderBCNS(){
+ const f=Object.fromEntries([...FIELDS,'venue'].map(k=>[k,$(k).value]));
+ const b=bcns(f);
+ $('bcnsPreview').value=b.report;
+ $('bcnsStatus').textContent=b.totals.map((n,i)=>(i?'Nam':'Nữ')+': '+n+'/'+(b.targets[i]??'—')+(b.targets[i]==null?'':n===b.targets[i]?' · Đủ':n<b.targets[i]?' · Thiếu '+(b.targets[i]-n):' · Dư '+(n-b.targets[i]))).join(' | ')+(b.warnings.length?' | '+b.warnings.join('; '):'');
+}
+$('bcnsCopy').onclick=async()=>{renderBCNS();try{await navigator.clipboard.writeText($('bcnsPreview').value);$('bcnsCopyStatus').textContent='Đã sao chép BCNS.';}catch{$('bcnsPreview').select();$('bcnsCopyStatus').textContent='Hãy sao chép nội dung đã chọn.';}};
 $('btnDemo').onclick = () => {
   if (isDeveloperViewer()) return;
   const names = ['staff', 'femaleStaff', 'maleStaff', 'leaders'];
   if (names.some((k) => $(k).value.trim()) && !confirm('Danh sách nhân sự đang có sẽ bị thay bằng dữ liệu mẫu. Tiếp tục?')) return;
   demo();
-  names.forEach((k) => queue('f.' + k, $(k).value));
+  names.forEach((k) => queue('f.' + k, $(k).value));renderBCNS();
 };
 
 const attendanceBusy=new Set();

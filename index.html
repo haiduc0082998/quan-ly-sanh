@@ -140,6 +140,7 @@
         <label>Trưởng nhóm (mỗi dòng một tên)<textarea id="leaders" class="short"></textarea></label>
         <details><summary>Định dạng 4 cột cũ (Tên; Nam/Nữ; Loại; Hạng)</summary><textarea id="staff"></textarea></details>
         <div class="row"><button onclick="generate()">Xếp sơ đồ</button><button class="secondary" type="button" onclick="fillDoorPositions()">Xếp cửa / rót nước</button><button class="secondary" type="button" id="btnAiStaff">✨ Sắp xếp danh sách bằng AI</button><button class="secondary" id="btnDemo">Nạp dữ liệu mẫu</button><button class="secondary" type="button" onclick="restoreAllocation()">Khôi phục sơ đồ trước</button></div></section>
+      <section class="panel"><h2>Báo cáo nhân sự · BCNS</h2><p class="hint">Nữ trước – Nam sau. Thực tế tính từ danh sách CL, không phải số đã điểm danh. DP nhập theo quy ước báo cáo, không tự lấy số bàn dự phòng.</p><div class="fields"><label>Định biên nữ<input id="bcnsFemale" type="number" min="0" step="1"></label><label>Định biên nam<input id="bcnsMale" type="number" min="0" step="1"></label><label>QL IC<input id="bcnsQL"></label><label>Bếp IC<input id="bcnsBep"></label><label>Kỹ thuật IC<input id="bcnsKT"></label><label>Buổi<select id="bcnsShift"><option value="">Tự động theo giờ</option><option>SÁNG</option><option>TRƯA</option><option>CHIỀU</option><option>TỐI</option></select></label><label>SLK dự phòng (DP)<input id="bcnsDP" type="number" min="0" step="1"></label></div><p id="bcnsStatus" role="status"></p><label>Nội dung gửi nhóm<textarea id="bcnsPreview" readonly rows="15"></textarea></label><button type="button" id="bcnsCopy">COPY BCNS</button><span id="bcnsCopyStatus" role="status"></span></section>
       <section class="panel" id="output"><h2 class="controls">Sơ đồ phân bổ</h2><div id="result"></div></section>
       <div class="actions"><button onclick="wpPrintOpen('staff')">In / PDF A4 ngang</button><button onclick="exportCSV()">Xuất CSV cho Excel</button><button class="secondary" onclick="clearSelection()">Bỏ chọn vị trí</button>
         <p class="hint">Đổi vị trí: kéo tên thả lên tên khác, hoặc bấm lần lượt hai tên. Cụm bàn đi theo nhân sự. Kiểm tra lại cảnh báo sau khi đổi.</p></div>
@@ -278,7 +279,7 @@
   <div id="aiPreview" class="ai-preview"></div>
   <div class="row end"><select id="aiMode" aria-label="Cách đưa vào" style="width:auto;margin:0"><option value="append">Thêm vào danh sách đang có</option><option value="replace">Thay toàn bộ danh sách</option></select><span class="grow"></span><button type="button" class="secondary" id="aiCancel">Đóng</button><button type="button" class="secondary" id="aiApply" hidden>Đưa vào danh sách</button><button type="button" id="aiRun">Cho AI sắp xếp</button></div>
 </dialog>
-<script src="JS/phan-bo.js?v=23.9.5"></script>
+<script src="JS/phan-bo.js?v=23.9.6"></script>
 <script src="JS/dem-khach.js?v=23.9.3"></script>
 <script src="JS/cl-data.js?v=22.7"></script>
 <script src="JS/danh-sach-cl.js?v=23.9.1"></script>
@@ -289,9 +290,9 @@
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.9.3"></script>
+<script type="module" src="JS/app.js?v=23.9.6"></script>
 <script type="module" src="JS/ai.js?v=23.8.1"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.9.5 · SHARE TEAM";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.9.6 · SMART BCNS";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 

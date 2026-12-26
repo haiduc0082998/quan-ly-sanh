@@ -3,7 +3,7 @@ export function attendanceRoster(f={},saved={}){
  const rows=new Map();
  for(const [field,sex] of [['femaleStaff','Nữ'],['maleStaff','Nam']]){
  for(const line of String(f[field]||'').split(/\n/)){
- const m=line.trim().match(/^(.+?)\s*[-–—]\s*(Fulltime|Full|5H|SH|A|SV|B|C|PT|Parttime)\s*$/i);
+ const m=line.trim().match(/^(.+?)\s*[-–—]\s*(Fulltime|Full|5H|SH|SVTT|CLNB|A|SV|B|C|PT|Parttime)\s*$/i);
  if(!m)continue;const name=m[1].trim(),key=attendanceKey(name);
  if(key&&!rows.has(key))rows.set(key,{key,name,sex,grade:m[2],checked:saved?.[key]===true});
  }}

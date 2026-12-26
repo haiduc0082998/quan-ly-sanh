@@ -212,7 +212,7 @@ function generateFresh(keep=false) {
     ])
       for (let line of $(id).value.split(/\n/)) {
         if (!line.trim()) continue;
-        let match = line.trim().match(/^(.+?)\s*[-–—]\s*(Fulltime|Full|5H|SH|A|SV|B|C|PT|Parttime)\s*$/i);
+        let match = line.trim().match(/^(.+?)\s*[-–—]\s*(Fulltime|Full|5H|SH|SVTT|CLNB|A|SV|B|C|PT|Parttime)\s*$/i);
         if (!match) throw Error('Sai định dạng: ' + line);
         lines.push(match[1].trim() + ';' + sex + ';' + match[2]);
       }
@@ -227,6 +227,7 @@ function generateFresh(keep=false) {
       grade = grade.toUpperCase();
       if (type === 'FULLTIME') type = 'FULL';
       if (type === 'SH') type = '5H';
+      if(type==='SVTT')type='SV';
       if (['A', 'B', 'C'].includes(type)) {
         grade = type;
         type = 'CL';
