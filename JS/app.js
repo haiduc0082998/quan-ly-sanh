@@ -867,11 +867,25 @@ window.wpConveyorAPI={
    }
    const current=conveyorSession();
    const ref=eventRef(openEvent.hid,openEvent.eid);
-   await commitUpdate(ref,{conveyor:{dishes:ds},...stamp()},'event.update',eventLabel()+' · Cấu hình băng chuyền');
+   const user=auth.currentUser;
+   const token=await user.getIdTokenResult(true);
+   if(conveyorSession()!==current||auth.currentUser?.uid!==user.uid)throw Error('Phiên đăng nhập đã thay đổi.');
+   if(token.claims.email_verified!==true)throw Error('Email chưa được xác minh.');
+   if(!isOwner()){
+     const profile=await getDocFromServer(userRef(user.email.toLowerCase()));
+     if(!profile.exists()||profile.data().role!=='main')throw Error('Firebase chưa xác nhận quyền Admin chính.');
+     const technical=await getDocFromServer(doc(db,'developerAccess',user.uid));
+     if(technical.exists())throw Error('Tài khoản kỹ thuật không được lưu menu.');
+   }
+   if(conveyorSession()!==current||auth.currentUser?.uid!==user.uid)throw Error('Phiên đăng nhập đã thay đổi.');
+   if(!auditEnabled)throw Error('Nhật ký bảo mật chưa sẵn sàng. Cần kiểm tra Firebase Rules.');
+   const clean=Object.fromEntries(Object.entries(ds).map(([id,d])=>[id,{name:d.name.trim(),capacity:d.capacity}]));
+   try{await commitUpdate(ref,{conveyor:{dishes:clean},...stamp()},'event.update',eventLabel()+' · Cấu hình băng chuyền');}
+   catch(e){if(e.code==='permission-denied')throw Error('Firebase từ chối ghi menu dù đã xác nhận quyền. Kiểm tra Rules LIVE và nhật ký bảo mật (V23.9.7).');throw e;}
    const confirmed=await getDocFromServer(ref);
    if(conveyorSession()!==current)throw Error('Tiệc đã thay đổi.');
    const saved=confirmed.data()?.conveyor?.dishes;
-   if(!saved||Object.keys(saved).length!==Object.keys(ds).length||Object.entries(ds).some(([id,d])=>saved[id]?.name!==d.name||saved[id]?.capacity!==d.capacity))throw Error('Menu trên máy chủ không khớp; hãy tải lại và kiểm tra.');
+   if(!saved||Object.keys(saved).length!==Object.keys(ds).length||Object.entries(ds).some(([id,d])=>saved[id]?.name!==d.name.trim()||saved[id]?.capacity!==d.capacity))throw Error('Menu trên máy chủ không khớp; hãy tải lại và kiểm tra.');
    return confirmed.data();
  }
 };

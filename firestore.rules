@@ -208,7 +208,7 @@ service cloud.firestore {
             && d.capacity is int && d.capacity in [4,5,6,7,8,9,10,11];
         }
         function validConveyorOptional(ds, id) {
-          return !(id in ds) || validConveyorDish(ds[id]);
+          return !(id in ds) || validConveyorDish(ds.get(id, {}));
         }
         function validConveyorConfig(c) {
           return c is map
@@ -236,6 +236,11 @@ service cloud.firestore {
             && validConveyorOptional(c.dishes, 'd19')
             && validConveyorOptional(c.dishes, 'd20');
         }
+        // Menu-only updates use the same immutable audit as other event writes.
+        allow update: if isMain()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['conveyor','updatedAt','updatedBy'])
+          && validConveyorConfig(request.resource.data.conveyor)
+          && audited(eventKey(), 'event.update');
         allow update: if canOperateHall(hallId) && audited('halls~' + hallId + '~events~' + eventId, 'event.update')
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['beo'])
             || validBeo(request.resource.data.beo))
