@@ -123,7 +123,7 @@
         <label>Khách / bàn<input id="pax" type="number" min="1"></label>
         <label>Menu<select id="menu"><option value="portion">Portion (1 NV / 2 bàn)</option><option value="share">Share (2 NV / 3 bàn)</option></select></label>
         <label>Thức uống<input id="drink"></label><label class="door-check"><input id="childMenu" type="checkbox"> Có menu trẻ em</label><label class="door-check"><input id="doorDrink" type="checkbox"> Phân công rót rượu, nước (1 NV / 2 dãy)</label>
-        <label>Thời lượng<input id="duration"></label><label>Khách mặn chính thức<input id="officialM" type="number" min="0" step="1" inputmode="numeric" placeholder="Chưa nhập"></label><label>Khách chay chính thức<input id="officialC" type="number" min="0" step="1" inputmode="numeric" placeholder="Chưa nhập"></label>
+        <label>Thời lượng<input id="duration"></label><label>Khách mặn chính thức<input id="officialM" type="number" min="0" step="1" inputmode="numeric" placeholder="Chưa nhập"></label><label>Khách chay chính thức<input id="officialC" type="number" min="0" step="1" inputmode="numeric" placeholder="Chưa nhập"></label><label id="officialChildField" hidden>Khách trẻ em chính thức<input id="officialChild" type="number" min="0" step="1" inputmode="numeric" placeholder="Chưa nhập"></label>
       </div></section>
       <section class="panel controls"><h2>Cấu hình layout</h2><div class="fields">
         <label>Dãy bàn (| chia catwalk)<input id="layout"></label>
@@ -281,7 +281,7 @@
   <div class="row end"><select id="aiMode" aria-label="Cách đưa vào" style="width:auto;margin:0"><option value="append">Thêm vào danh sách đang có</option><option value="replace">Thay toàn bộ danh sách</option></select><span class="grow"></span><button type="button" class="secondary" id="aiCancel">Đóng</button><button type="button" class="secondary" id="aiApply" hidden>Đưa vào danh sách</button><button type="button" id="aiRun">Cho AI sắp xếp</button></div>
 </dialog>
 <script src="JS/phan-bo.js?v=23.9.6"></script>
-<script src="JS/dem-khach.js?v=23.9.10"></script>
+<script src="JS/dem-khach.js?v=23.9.11"></script>
 <script src="JS/cl-data.js?v=22.7"></script>
 <script src="JS/danh-sach-cl.js?v=23.9.1"></script>
 <script src="JS/checklist.js?v=22.7"></script>
@@ -291,9 +291,9 @@
 <script src="JS/print-center.js?v=22.7"></script>
 <script src="JS/diagram-zoom.js?v=22.7"></script>
 <script src="JS/developer-console.js?v=22.7"></script>
-<script type="module" src="JS/app.js?v=23.9.8"></script>
+<script type="module" src="JS/app.js?v=23.9.11"></script>
 <script type="module" src="JS/ai.js?v=23.8.1"></script>
-<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.9.10 · GUEST UI";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
+<script>document.addEventListener("DOMContentLoaded",()=>{const tag=document.createElement("div");tag.id="allocation-build-tag";tag.textContent="V23.9.11 · GUEST UI";tag.style.cssText="position:fixed;bottom:6px;right:6px;z-index:99999;background:#17334b;color:white;font:600 10px sans-serif;padding:5px 8px;border-radius:6px;pointer-events:none;opacity:.85";document.body.append(tag)})</script>
 </body>
 </html>
 

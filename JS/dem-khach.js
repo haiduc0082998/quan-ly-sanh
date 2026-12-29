@@ -217,7 +217,9 @@ function guestOfficialCompare(actual, raw, kind) {
   return {line:actual+'/'+n+' khách '+kind+' chính thức',status:diff===0?'Đủ khách '+kind:(diff<0?'Dư ':'Tăng ')+Math.abs(diff)+' khách '+kind,color:diff<0?'#991b1b':diff>0?'#166534':'#334155',bg:diff<0?'#fee2e2':diff>0?'#dcfce7':'#e2e8f0'};
 }
 function guestOfficialRows(totals) {
-  return [['m','officialM','mặn'],['c','officialC','chay']].map(([key,id,kind])=>guestOfficialCompare(totals[key],$(id)?.value,kind));
+  const fields = [['m', 'officialM', 'mặn'], ['c', 'officialC', 'chay']];
+  if (guestChildren()) fields.push(['child', 'officialChild', 'trẻ em']);
+  return fields.map(([key,id,kind])=>guestOfficialCompare(totals[key],$(id)?.value,kind));
 }
 function guestOfficialHTML(totals) {
   return '<div style="margin-top:8px">'+guestOfficialRows(totals).map(r=>'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0"><b>'+esc(r.line)+'</b><span style="padding:3px 7px;border-radius:4px;font-weight:700;color:'+r.color+';background:'+r.bg+'">'+esc(r.status)+'</span></div>').join('')+(totals.done<totals.open?'<small>Chênh lệch tạm tính – chưa đếm đủ bàn.</small>':'')+'</div>';
