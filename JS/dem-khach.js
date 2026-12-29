@@ -155,7 +155,7 @@ function guestRender() {
         id = i + '_' + j,
         box = (a, label) =>
           `<label>${label}<input id="gi${a}${id}" type="number" inputmode="numeric" min="0" step="1" value="${t[a] ?? ''}" oninput="guestEdit(${i},${j},'${a}',this)"></label>`;
-      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}${guestChildren()?box('child','Trẻ em'):''}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
+      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b style="color:#223A2D;font-weight:700">BÀN ${j + 1}</b>${box('m', 'Mặn')}${guestChildren()?'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;align-items:start">'+box('c','Chay')+box('child','Trẻ em')+'</div>':box('c','Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
     }
   });
   $('guestGrid').innerHTML = h + '</div>';
