@@ -99,6 +99,8 @@ async function guestInit() {
   }
 }
 // Nhận số liệu từ máy khác. busy(path) = ô đang gõ dở trên máy này, không đè lên.
+const guestChildren=()=>!!$('childMenu')?.checked;
+const guestFields=()=>guestChildren()?['m','c','child']:['m','c'];
 function guestApply(g, busy = () => false) {
   if(guestInitializing)return;
   let old = guest;
@@ -107,7 +109,7 @@ function guestApply(g, busy = () => false) {
     $('guestGrid').innerHTML = $('guestKitchen').innerHTML = $('guestTotals').innerHTML = '';
     return;
   }
-  if (!guestSame(old, g) || !$('gc0_0')) return guestRender();
+  if (!guestSame(old, g) || !$('gc0_0') || !!$('gichild0_0')!==guestChildren()) return guestRender();
   g.n.forEach((n, i) => {
     let path = 'guest.k.' + i;
     if (busy(path)) g.k[i] = old.k[i];
@@ -115,14 +117,14 @@ function guestApply(g, busy = () => false) {
     for (let j = 0; j < n; j++) {
       let id = i + '_' + j,
         t = { ...guestCell(i, j) };
-      for (const a of ['m', 'c']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
+      for (const a of ['m', 'c','child']) if (busy(`guest.t.${id}.${a}`)) t[a] = old.t[id]?.[a] ?? null;
       // Trạng thái DP và thứ tự là một cặp, không lấy nửa cũ nửa mới.
       if (busy(`guest.t.${id}.dp`) || busy(`guest.t.${id}.dpOrder`)) {
         t.dp = !!old.t[id]?.dp;
         t.dpOrder = guestOrder(old.t[id]);
       }
       g.t[id] = t;
-      for (let a of ['m', 'c']) {
+      for (let a of guestFields()) {
         let el = $('gi' + a + id),
           v = t[a] == null ? '' : String(t[a]);
         if (el.value !== v) el.value = v;
@@ -149,7 +151,7 @@ function guestRender() {
         id = i + '_' + j,
         box = (a, label) =>
           `<label>${label}<input id="gi${a}${id}" type="number" inputmode="numeric" min="0" step="1" value="${t[a] ?? ''}" oninput="guestEdit(${i},${j},'${a}',this)"></label>`;
-      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
+      h += `<div class="gcell" id="gc${id}" style="grid-column:${col(i)};grid-row:${j + 2}"><b>Bàn ${j + 1}</b>${box('m', 'Mặn')}${box('c', 'Chay')}${guestChildren()?box('child','Trẻ em'):''}<label><input class="dp" id="gd${id}" type="checkbox" ${t.dp ? 'checked' : ''} onchange="guestSet(${i},${j},'dp',this.checked)"> DP chưa mở</label><small id="gt${id}"></small></div>`;
     }
   });
   $('guestGrid').innerHTML = h + '</div>';
@@ -225,19 +227,19 @@ function guestUpdate() {
   } catch (e) {}
   $('guestStale').hidden = !stale;
   const reserveRanks = guestReserveRanks();
-  let totals = { m: 0, c: 0, done: 0, open: 0, dp: 0 },
+  let totals = { m: 0, c: 0, child:0, done: 0, open: 0, dp: 0 },
     kitchens = new Map(),
     shareSides = [0, 0],
     pax = num('pax');
   guest.n.forEach((n, i) => {
     let name = guestKitchenOf(i);
-    if (!kitchens.has(name)) kitchens.set(name, { m: 0, c: 0, share: 0 });
+    if (!kitchens.has(name)) kitchens.set(name, { m: 0, c: 0, child:0, share: 0 });
     let k = kitchens.get(name);
     for (let j = 0; j < n; j++) {
       let t = guestCell(i, j),
-        sum = (t.m || 0) + (t.c || 0),
-        done = t.m != null && t.c != null,
-        some = t.m != null || t.c != null,
+        sum = (t.m || 0) + (t.c || 0) + (guestChildren()?(t.child||0):0),
+        done = t.m != null && t.c != null && (!guestChildren() || t.child != null),
+        some = t.m != null || t.c != null || (guestChildren()&&t.child!=null),
         el = $('gc' + i + '_' + j);
       el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
       el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = guestInitializing || !!t.dp));
@@ -264,9 +266,9 @@ function guestUpdate() {
     (guestInitializing ? '<p class="notice" role="status">Đang chuẩn bị sơ đồ, vui lòng chờ kết nối lưu xong…</p>' : '') +
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;align-items:start">' +
     '<div>' +
-    `<b>MẶN ${totals.m} · CHAY ${totals.c} · TỔNG ${totals.m + totals.c}</b><br>Đã đếm đủ: ${totals.done}/${totals.open} bàn · DP chưa mở: ${totals.dp}<br>` +
-    [...kitchens].map(([k,v]) => `BẾP ${esc(k)}: ${v.m} mặn · ${v.c} chay · Tổng ${v.m+v.c}`).join('<br>') +
-    `<br><b>F2 + F3: ${m} mặn · ${c} chay · TỔNG ${m+c}</b>` + guestOfficialHTML(totals) + '</div>' +
+    `<b>MẶN ${totals.m} · CHAY ${totals.c}${guestChildren()?' · TRẺ EM '+totals.child:''} · TỔNG ${totals.m + totals.c + totals.child}</b><br>Đã đếm đủ: ${totals.done}/${totals.open} bàn · DP chưa mở: ${totals.dp}<br>` +
+    [...kitchens].map(([k,v]) => `BẾP ${esc(k)}: ${v.m} mặn · ${v.c} chay${guestChildren()?' · '+v.child+' trẻ em':''} · Tổng ${v.m+v.c+(v.child||0)}`).join('<br>') +
+    `<br><b>F2 + F3: ${m} mặn · ${c} chay ${guestChildren()?' · '+((f2.child||0)+(f3.child||0))+' trẻ em':''} · TỔNG ${m+c+(f2.child||0)+(f3.child||0)}</b>` + guestOfficialHTML(totals) + '</div>' +
     '<div style="border:1px solid #b5c6d4;border-radius:6px;padding:8px 12px;background:#f5f9fc">' +
     `<b>ĐẾM BÀN SHARE</b><br>BẾP F3: ${f3.share} bàn · BẾP F2: ${f2.share} bàn<br>TRÁI: ${shareSides[0]} bàn · PHẢI: ${shareSides[1]} bàn<br><b style="font-size:1.25em">TỔNG HAI BÊN: ${shareSides[0]+shareSides[1]} BÀN</b><br><small>F2 + F3: ${f2.share+f3.share} bàn · Từ 6 khách mặn/bàn</small></div></div>`;
 
@@ -275,13 +277,13 @@ function guestUpdate() {
 function guestCSV() {
   if (!guest) return;
   const reserveRanks = guestReserveRanks();
-  let rows = [['Sự kiện', 'Sảnh', 'Ngày', 'Giờ', 'Dãy', 'Bàn', 'Bếp', 'Mặn', 'Chay', 'Tổng', 'Trạng thái']],
+  let rows = [['Sự kiện', 'Sảnh', 'Ngày', 'Giờ', 'Dãy', 'Bàn', 'Bếp', 'Mặn', 'Chay', ...(guestChildren()?['Trẻ em']:[]), 'Tổng', 'Trạng thái']],
     info = ['event', 'venue', 'date', 'time'].map((k) => $(k).value);
   guest.n.forEach((n, i) => {
     for (let j = 0; j < n; j++) {
       let t = guestCell(i, j),
-        done = t.m != null && t.c != null;
-      rows.push([...info, i + 1, j + 1, guestKitchenOf(i), t.dp ? '' : t.m, t.dp ? '' : t.c, t.dp || !done ? '' : t.m + t.c, t.dp ? reserveRanks.get(i+'_'+j) : done ? 'Đã đếm' : 'Chưa đủ dữ liệu']);
+        done = t.m != null && t.c != null && (!guestChildren() || t.child != null);
+      rows.push([...info, i + 1, j + 1, guestKitchenOf(i), t.dp ? '' : t.m, t.dp ? '' : t.c, ...(guestChildren()?[t.dp?'':t.child]:[]), t.dp || !done ? '' : t.m + t.c+(guestChildren()?(t.child||0):0), t.dp ? reserveRanks.get(i+'_'+j) : done ? 'Đã đếm' : 'Chưa đủ dữ liệu']);
     }
   });
   let q = (v) => '"' + String(v ?? '').replaceAll('"', '""') + '"';

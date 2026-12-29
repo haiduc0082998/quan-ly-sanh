@@ -18,7 +18,7 @@ const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
 const PAGE = 100;
-const FIELDS = [...ids.filter((k) => k !== 'venue'), 'officialM', 'officialC','bcnsFemale','bcnsMale','bcnsQL','bcnsBep','bcnsKT','bcnsShift','bcnsDP'];
+const FIELDS = [...ids.filter((k) => k !== 'venue'), 'officialM', 'officialC','childMenu','bcnsFemale','bcnsMale','bcnsQL','bcnsBep','bcnsKT','bcnsShift','bcnsDP'];
 const HALL_NUM = { pax: [1, 50, 10], bar: [0, 4, 2], belt: [0, 2, 1], wash: [0, 2, 1], special: [0, 20, 1], care: [0, 20, 0] };
 
 let me = null; // { email, name, role, halls }
@@ -1098,6 +1098,7 @@ for (const k of FIELDS)
     if (['officialM','officialC','bcnsFemale','bcnsMale','bcnsDP'].includes(k) && $(k).value !== '' && (!Number.isSafeInteger(Number($(k).value)) || Number($(k).value)<0)) return;
     queue('f.' + k, $(k).type === 'checkbox' ? String($(k).checked) : $(k).value);
     if (['event', 'date', 'time', 'drink', 'duration'].includes(k) && model) render();
+    if(k==='childMenu')guestRender();
     if (['event', 'date', 'time', 'pax', 'layout', 'officialM', 'officialC'].includes(k)) guestUpdate();
     if (k === 'event') drawEventHead();
     renderBCNS();
