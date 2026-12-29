@@ -99,6 +99,7 @@ async function guestInit() {
   }
 }
 // Nhận số liệu từ máy khác. busy(path) = ô đang gõ dở trên máy này, không đè lên.
+let guestRenderedChildren=false;
 const guestChildren=()=>!!$('childMenu')?.checked;
 const guestFields=()=>guestChildren()?['m','c','child']:['m','c'];
 function guestApply(g, busy = () => false) {
@@ -109,7 +110,8 @@ function guestApply(g, busy = () => false) {
     $('guestGrid').innerHTML = $('guestKitchen').innerHTML = $('guestTotals').innerHTML = '';
     return;
   }
-  if (!guestSame(old, g) || !$('gc0_0') || !!$('gichild0_0')!==guestChildren()) return guestRender();
+  if (!guestSame(old, g) || !$('gc0_0')) return guestRender();
+  const redraw = guestChildren() !== guestRenderedChildren;
   g.n.forEach((n, i) => {
     let path = 'guest.k.' + i;
     if (busy(path)) g.k[i] = old.k[i];
@@ -124,7 +126,7 @@ function guestApply(g, busy = () => false) {
         t.dpOrder = guestOrder(old.t[id]);
       }
       g.t[id] = t;
-      for (let a of guestFields()) {
+      for (let a of redraw ? [] : guestFields()) {
         let el = $('gi' + a + id),
           v = t[a] == null ? '' : String(t[a]);
         if (el.value !== v) el.value = v;
@@ -132,12 +134,14 @@ function guestApply(g, busy = () => false) {
       $('gd' + id).checked = !!t.dp;
     }
   });
+  if(redraw) return guestRender();
   guestUpdate();
 }
 
 function guestRender() {
   let g = guest;
   if (!g) return;
+  guestRenderedChildren=guestChildren();
   $('guestKitchen').innerHTML = g.n
     .map((n, i) => `<label>Bếp dãy ${i + 1}<input id="gk${i}" value="${esc(guestKitchenOf(i))}" onchange="guestKitchenEdit(${i},this)"></label>`)
     .join('');
@@ -253,7 +257,7 @@ function guestUpdate() {
       totals.open++;
       if (Number(t.m) > 5) { k.share++; shareSides[i < guest.left ? 0 : 1]++; }
       if (done) totals.done++;
-      for (let a of ['m', 'c']) {
+      for (let a of guestFields()) {
         totals[a] += t[a] || 0;
         k[a] += t[a] || 0;
       }
