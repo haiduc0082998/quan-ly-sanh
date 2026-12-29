@@ -51,7 +51,7 @@ function activeReceipts(){
  return confirmed.filter(r=>r.action==='count'&&!undone.has(r.id));
 }
 function tally(id,k,d,s){
- const rows=activeReceipts().filter(r=>r.dishId===id&&r.kitchen===k&&r.diet===d&&r.side===s);
+ const rows=scopedRows(activeReceipts(),{dishId:id,kitchen:k==='ALL'?null:k,diet:d,side:s});
  return {trays:rows.filter(r=>r.kind==='tray').length,units:rows.reduce((v,r)=>v+(r.units||0),0),partial:rows.filter(r=>r.kind==='partial').reduce((v,r)=>v+(r.units||0),0)};
 }
 function status(message,error=false){

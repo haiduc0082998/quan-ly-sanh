@@ -64,7 +64,10 @@ test('Independent counters and append-only undo never change original receipts',
   const rows=[
     {id:'a',action:'count',dishId:'d1',kitchen:'F2',diet:'m',side:'send',kind:'tray',units:10,capacity:10},
     {id:'b',action:'count',dishId:'d1',kitchen:'F2',diet:'m',side:'send',kind:'partial',units:4,capacity:10},
-    {id:'c',action:'count',dishId:'d1',kitchen:'F2',diet:'m',side:'receive',kind:'tray',units:10,capacity:10}
+    {id:'c',action:'count',dishId:'d1',kitchen:'F2',diet:'m',side:'receive',kind:'tray',units:10,capacity:10},
+    {id:'d',action:'count',dishId:'d1',kitchen:'F3',diet:'m',side:'receive',kind:'tray',units:10,capacity:10},
+    {id:'e',action:'count',dishId:'d1',kitchen:'F3',diet:'m',side:'receive',kind:'partial',units:3,capacity:10},
+    {id:'f',action:'count',dishId:'d2',kitchen:'ALL',diet:'m',side:'receive',kind:'tray',units:10,capacity:10}
   ];
   receive(rows,{fromCache:false,hasPendingWrites:false});
   const send=window.wpConveyorMath.tally('d1','F2','m','send');
@@ -72,11 +75,18 @@ test('Independent counters and append-only undo never change original receipts',
   assert.equal(send.units,14);
   assert.equal(send.partial,4);
   assert.equal(window.wpConveyorMath.tally('d1','F2','m','receive').units,10);
+  const full=window.wpConveyorMath.tally('d1','ALL','m','receive');
+  assert.equal(full.trays,2);
+  assert.equal(full.units,23);
+  assert.equal(full.partial,3);
+  assert.equal(window.wpConveyorMath.tally('d1','ALL','m','send').units,14);
+  assert.equal(window.wpConveyorMath.tally('d2','ALL','m','receive').units,10);
   receive([...rows,{id:'undo_a',action:'undo',originalId:'a'}],{fromCache:false,hasPendingWrites:false});
   const after=window.wpConveyorMath.tally('d1','F2','m','send');
   assert.equal(after.trays,0);
   assert.equal(after.units,4);
-  assert.equal(rows.length,3);
+  assert.equal(window.wpConveyorMath.tally('d1','ALL','m','send').units,4);
+  assert.equal(rows.length,6);
 });
 test('No guest data yields a clearly unknown target',()=>{
   const summary=createHarness({guest:null}).wpConveyorMath.totals();
