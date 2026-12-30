@@ -121,3 +121,18 @@ Bật một lần:
 3. Đổi model: sửa `model` trong `JS/firebase-config.js`.
 
 Code: `JS/ai.js` (gọi Gemini, hộp thoại), `JS/ai-core.mjs` (lời dặn và kiểm tra kết quả), test `tests/ai-core.test.mjs`.
+
+
+## V24.0 – Checklist vận hành theo ngày
+
+Tại màn hình **Sảnh tiệc**, bấm **Checklist** cạnh tiêu đề, chọn ngày rồi **Mở checklist**.
+Có 88 tiêu chuẩn độc lập thuộc FOYER - 5A (23), HẬU CẦN SAU BẾP (30) và BALLROOM (35), chia đúng 11 khung giờ.
+Dòng thực đơn chưa đánh số của hậu cần dùng mã 18a. Nội dung BALLROOM giữ theo tài liệu cung cấp.
+Đánh Đạt / Chưa đạt ghi thời gian máy chủ và tài khoản thực hiện; ghi chú có thể lưu riêng mà không thay đổi thời điểm kiểm tra.
+Các hạng mục không có kết quả là Chưa kiểm tra; quá hạn xét theo ngày và giờ Việt Nam.
+Dữ liệu chung của cơ sở lưu từng mục tại `dailyChecklist/{yyyy-mm-dd}/items/{itemId}`, không liên quan checklist tiệc.
+Chủ sở hữu, Admin chính và Admin phụ được giao ít nhất một sảnh có thể kiểm tra; Developer Viewer chỉ đọc. Tài khoản chưa được giao sảnh không có quyền.
+
+**Triển khai bắt buộc:** GitHub Pages tự cập nhật giao diện sau khi merge/push main. Để đọc và ghi dữ liệu checklist mới,
+quản trị viên Firebase phải Publish toàn bộ file `firestore.rules` trên đúng project hiện hành. Không cần tạo sẵn collection.
+Không thay đổi quyền đọc/ghi của module tiệc; quy tắc mới chỉ thêm đường dẫn checklist theo ngày.

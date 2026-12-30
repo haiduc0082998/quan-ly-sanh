@@ -11,6 +11,8 @@ import {
 import { attendanceRoster } from './attendance-core.mjs?v=23.9.6';
 import { eventMetrics, aggregateDashboard, csvText } from './dashboard-core.mjs?v=23.5';
 import { firebaseConfig } from './firebase-config.js';
+import { createDailyChecklist } from './daily-checklist.mjs?v=24.0';
+import { dailyItemIds, validDailyDate } from './daily-checklist-data.mjs?v=24.0';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -32,6 +34,34 @@ const ownerEmail = email => OWNER_EMAILS.has(email);
 const isOwner = () => !!me && ownerEmail(me.email);
 const isMain = () => isOwner() || me?.role === 'main';
 const isDeveloperViewer = () => !isOwner() && me?.role === 'developer-viewer';
+// Checklist theo ngày là công việc chung tại cơ sở, không thuộc một tiệc riêng.
+const canDailyWrite = () => !!me && (isMain() || (!isDeveloperViewer() && me.role==='sub' && (me.halls?.length||0)>0));
+const canDailyRead = () => canDailyWrite() || isDeveloperViewer();
+let dailyChecklist = null;
+function getDailyChecklist(){return dailyChecklist ||= createDailyChecklist({
+  canWrite:canDailyWrite,
+  syncChanged:()=>showSync(),
+  explain:e=>e?.code==='permission-denied'
+    ? 'Không thể truy cập checklist. Quản trị viên cần kiểm tra quyền tài khoản và Publish Firestore Rules V24.0.'
+    : 'Không đồng bộ được checklist: '+(e?.message||'Vui lòng thử lại.'),
+  subscribe(day,receive,failed){
+    if(!canDailyRead()||!validDailyDate(day)){failed({code:'permission-denied'});return ()=>{};}
+    return onSnapshot(collection(db,'dailyChecklist',day,'items'),{includeMetadataChanges:true},snap=>{
+      const data=Object.fromEntries(snap.docs.filter(d=>dailyItemIds.has(d.id)).map(d=>[d.id,d.data({serverTimestamps:'estimate'})]));
+      receive(data,snap.metadata);
+    },failed);
+  },
+  async write(day,id,{status,note}){
+    if(!auth.currentUser||!canDailyWrite()||!validDailyDate(day)||!dailyItemIds.has(id))throw {code:'permission-denied'};
+    const ref=doc(db,'dailyChecklist',day,'items',id);
+    const actor=actorNow();
+    const patch={};
+    if(status==='pass'||status==='fail')Object.assign(patch,{status,checkedAt:serverTimestamp(),checkedBy:actor.actorName,checkedEmail:actor.actorEmail,checkedUid:actor.actorUid});
+    if(note!==undefined)Object.assign(patch,{note:String(note).slice(0,500),noteUpdatedAt:serverTimestamp(),noteUpdatedEmail:actor.actorEmail,noteUpdatedUid:actor.actorUid});
+    if(status==='pass'||status==='fail')return setDoc(ref,patch,{merge:true});
+    if(note!==undefined)return updateDoc(ref,patch);
+  }
+});}
 let ownerDev=false;
 const canDeveloper=()=>isDeveloperViewer()||(isOwner()&&ownerDev);
 // Technical credentials are never staff-assignment candidates. They remain visible
@@ -136,7 +166,7 @@ const sync = { pending: false };
 function showSync() {
   const el = $('sync');
   if (!me) return (el.textContent = '');
-  const busy = sync.pending || dirty.size > 0 || swaps > 0;
+  const busy = sync.pending || dirty.size > 0 || swaps > 0 || dailyChecklist?.hasUnsynced();
   const s = !navigator.onLine ? 'offline' : busy ? 'saving' : 'ok';
   el.dataset.s = s;
   el.textContent = s === 'offline' ? (busy ? 'Mất mạng, sẽ gửi sau' : 'Mất mạng') : s === 'saving' ? 'Đang lưu' : 'Đã lưu';
@@ -145,8 +175,9 @@ addEventListener('online', showSync);
 addEventListener('offline', showSync);
 
 /* ---------- Màn hình ---------- */
-const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit', 'vDeveloper', 'vDashboard'];
+const VIEWS = ['vLoading', 'vLogin', 'vProblem', 'vHome', 'vHall', 'vUsers', 'vEvent', 'vAudit', 'vDeveloper', 'vDashboard', 'vDailyChecklist'];
 function show(id) {
+  if(id!=='vDailyChecklist'&&!$('vDailyChecklist').hidden)dailyChecklist?.close();
   if (id !== 'vDashboard' && dashboardStops.length) clearDashboard();
   VIEWS.forEach((v) => ($(v).hidden = v !== id));
   const nav = id === 'vUsers' ? 'users' : id === 'vAudit' ? 'audit' : id === 'vDeveloper' ? 'developer' : 'home';
@@ -160,6 +191,7 @@ function problem(text) {
 let route = { hid: null, eid: null, page: 'home' };
 function readRoute() {
   const p = location.hash.replace(/^#\/?/, '').split('/');
+  if (p[0] === 'checklist') return {page:'daily-checklist',hid:null,eid:null,day:validDailyDate(p[1])?p[1]:''};
   if (p[0] === 'dashboard') return { page: 'dashboard', hid: null, eid: null };
   if (p[0] === 'lich-su') return { page: 'audit', hid: null, eid: null };
   if (p[0] === 'developer') return { page: 'developer', hid: null, eid: null };
@@ -172,9 +204,14 @@ addEventListener('hashchange', go);
 function go() {
   if (!me) return;
   const next = readRoute();
+  if(route.page==='daily-checklist'&&next.page!=='daily-checklist'&&canDailyRead()&&dailyChecklist&&!dailyChecklist.confirmLeave()){location.hash='#/checklist'+(route.day?'/'+route.day:'');return;}
   if (next.eid !== openEvent.eid || next.hid !== openEvent.hid) closeEvent();
   if (next.page !== 'hall' || next.hid !== openHall.hid) closeHall();
   route = next;
+  if(route.page==='daily-checklist'){
+    if(!canDailyRead()){location.hash='#/';return;}
+    show('vDailyChecklist');getDailyChecklist().open(route.day);return;
+  }
   if (route.page === 'dashboard') {
     if (!isMain() || isDeveloperViewer()) { clearDashboard(); location.hash = '#/'; return; }
     if (!hallsReady) return show('vLoading');
@@ -275,7 +312,7 @@ $('btnGoogle').onclick = async () => {
 };
 $('btnLogout').onclick = async () => {
   flush();
-  if (sync.pending && !confirm('Còn thay đổi chưa gửi lên được. Đăng xuất bây giờ sẽ mất các thay đổi đó. Vẫn đăng xuất?')) return;
+  if ((sync.pending || dailyChecklist?.hasUnsynced()) && !confirm('Còn thay đổi chưa gửi lên được. Đăng xuất bây giờ sẽ mất các thay đổi đó. Vẫn đăng xuất?')) return;
   stopAll();
   window.clForgetGoogleToken();
   await signOut(auth);
@@ -293,6 +330,7 @@ $('btnLogout').onclick = async () => {
 let unsubs = [];
 let hallUnsubs = new Map();
 function stopAll() {
+  dailyChecklist?.close();
   clearDashboard();
   window.clReset?.(true);
   closeEvent();
@@ -460,6 +498,7 @@ function hallsChanged() {
 
 /* ---------- Danh sách sảnh ---------- */
 function drawHome() {
+  $('dailyHomeLink').hidden=!canDailyRead();
   const list = [...halls.values()].sort(byName);
   $('homeNote').textContent = list.length ? (isMain() ? `${list.length} sảnh` : `Bạn được giao ${list.length} sảnh`) : '';
   if (!hallsReady) return ($('hallCards').innerHTML = '<div class="empty">Đang tải…</div>');
