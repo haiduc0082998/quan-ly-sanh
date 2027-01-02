@@ -448,6 +448,27 @@ function generateFresh(keep=false) {
         }
       if (!changed) break;
     }
+    // Close a gap in the last three tables of a lane when its neighbor ends one table earlier.
+    if (!share) {
+      const groupByCell = new Map(groups.flatMap((group) => group.cells.map((cell) => [cell, group])));
+      for (const [index, lane] of lanes.entries()) {
+        if (lane.cells.length < 3) continue;
+        const [first, middle, last] = lane.cells.slice(-3);
+        const withinLane = groupByCell.get(last);
+        const acrossLanes = groupByCell.get(middle);
+        if (withinLane.cells.length !== 2 || !withinLane.cells.includes(first) || acrossLanes.cells.length !== 2) continue;
+        if (!slots[withinLane.ids[0]].p || !slots[acrossLanes.ids[0]].p) continue;
+        const neighbor = acrossLanes.cells.find((cell) => cell !== middle);
+        const adjacent = [lanes[index - 1], lanes[index + 1]].some(
+          (other) => other?.side === lane.side && other.cells.length === lane.cells.length - 1 && other.cells.at(-1) === neighbor,
+        );
+        if (!adjacent) continue;
+        withinLane.cells[withinLane.cells.indexOf(last)] = middle;
+        acrossLanes.cells[acrossLanes.cells.indexOf(middle)] = last;
+        groupByCell.set(middle, withinLane);
+        groupByCell.set(last, acrossLanes);
+      }
+    }
     for (let g of groups) {
       g.cells.forEach((c) => (c.ids = g.ids));
       g.ids.forEach((id) => (slots[id].label = g.cells.map((c) => c.label).join(', ')));
