@@ -247,7 +247,7 @@ function guestUpdate() {
         done = t.m != null && t.c != null && (!guestChildren() || t.child != null),
         some = t.m != null || t.c != null || (guestChildren()&&t.child!=null),
         el = $('gc' + i + '_' + j);
-      el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : done ? (sum > pax ? 'over' : sum === pax ? 'full' : 'partial') : some ? 'partial' : 'empty';
+      el.dataset.state = t.dp ? 'reserve' : sum >= 11 ? 'warning11' : pax > 0 && Number(t.m) === pax ? 'full' : done && sum > pax ? 'over' : some ? 'partial' : 'empty';
       el.querySelectorAll('input[type=number]').forEach((x) => (x.disabled = guestInitializing || !!t.dp));
       $('gd'+i+'_'+j).disabled=guestInitializing;
       $('gk'+i).disabled=guestInitializing;
